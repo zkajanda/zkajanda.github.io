@@ -4255,7 +4255,7 @@ function importHesapMaliyet(pack) {
   if (pack.mode === 'fill') {   // tamamlama: yalnızca boş hücreleri doldurur, olmayan kodu en alta ekler; hiçbir şeyi silmez
     const n = Object.keys(pack.mal).length;
     confirmBox({
-      text: `Şu an en yeni maliyet listesindeki <b>boş hücreler</b>${pack.hafta || pack.haftaCopy ? ' ve boş <b>haftalık indirim</b> fiyatları' : ''} doldurulsun mu?<br><br>${pack.haftaCopy ? 'Trendyol\'da TY KMSYN fiyatları, diğer ürünlerde sabit fiyat ve komisyon yazılır. ' : ''}Dolu hücrelere, sıralamaya ve diğer bilgilere dokunulmaz.`,
+      text: `Şu an en yeni maliyet listesindeki <b>boş hücreler</b>${pack.hafta || pack.haftaCopy ? ' ve boş <b>haftalık indirim</b> fiyatları' : ''} doldurulsun mu?<br><br>${pack.haftaCopy ? 'Haftalık indirime sabit fiyat ve komisyon bir kez kopyalanır; maliyet, kargo ve reklam hesaptan gelmeye devam eder. ' : ''}Dolu hücrelere, sıralamaya ve diğer bilgilere dokunulmaz.`,
       buttons: [{ label: 'Vazgeç' }, { label: 'Doldur', fn: () => {
         closeHesap();
         let st = {}; try { st = JSON.parse(localStorage.getItem(HESAP_LS) || '{}') || {}; } catch (_) { st = {}; }
