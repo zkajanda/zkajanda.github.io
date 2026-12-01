@@ -3962,7 +3962,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '27.11.2026·3';
+const APP_VERSION = '01.12.2026·2';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4107,7 +4107,7 @@ function renderAccount(edit = false) {
   const p = $('#accountPop');
   if (!edit) {
     p.innerHTML = `<div class="acc-row"><b>${esc(AUTH.user)}</b><button class="icon-btn" data-acc="edit" title="Düzenle">${icon('pencil')}</button></div>
-      <div class="lock-btn"><button class="icon-btn" data-acc="lock" title="Kilitle (Ctrl+L)">${icon('lock')}</button><button class="icon-btn chest-btn" data-acc="chest" title="Sandık: yedek al / yedekten yükle">${icon('chest')}</button></div>
+      <div class="lock-btn"><button class="icon-btn" data-acc="lock" title="Kilitle (Ctrl+J)">${icon('lock')}</button><button class="icon-btn chest-btn" data-acc="chest" title="Sandık: yedek al / yedekten yükle">${icon('chest')}</button></div>
       ${ON_WEB ? '<div class="g-row" id="gRow"></div>' : ''}<div class="app-ver">Sürüm ${APP_VERSION}</div>`;
     if (ON_WEB) gMeta().then(() => syncBadge());
   } else {
@@ -4119,7 +4119,7 @@ function renderAccount(edit = false) {
       ${pwField('rc', 'Yeni kurtarma kodu (isteğe bağlı)')}
       <div class="small-note err" style="color:var(--wine)"></div>
       <button class="btn">Kaydet</button></form>
-      <div class="lock-btn"><button class="icon-btn" data-acc="lock" title="Kilitle (Ctrl+L)">${icon('lock')}</button><button class="icon-btn chest-btn" data-acc="chest" title="Sandık: yedek al / yedekten yükle">${icon('chest')}</button></div>`;
+      <div class="lock-btn"><button class="icon-btn" data-acc="lock" title="Kilitle (Ctrl+J)">${icon('lock')}</button><button class="icon-btn chest-btn" data-acc="chest" title="Sandık: yedek al / yedekten yükle">${icon('chest')}</button></div>`;
     $('form', p).onsubmit = async e => {
       e.preventDefault(); const err = $('.err', p);
       if (await hashSecret($('.cur', p).value, AUTH.salt) !== AUTH.passHash) return err.textContent = 'Değişiklik için mevcut şifreni doğru yaz.';
@@ -4151,11 +4151,11 @@ document.addEventListener('click', e => {
 
 /* Kısayollar ve hareketsizlik */
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); lockApp(); }
+  if ((e.ctrlKey || e.metaKey) && 'ljLJ'.includes(e.key) && e.key.length === 1) { e.preventDefault(); lockApp(); }
 });
 ['mousemove', 'keydown', 'mousedown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true }));
 /* Hesap penceresinde çalışırken de hareket sayılır (Hesap kendi içinden haber verir) */
-window.addEventListener('message', e => { const f = document.querySelector('#hesapWin iframe'); if (f && e.source === f.contentWindow && e.data && e.data.zk === 'act') lastActivity = Date.now(); });
+window.addEventListener('message', e => { const f = document.querySelector('#hesapWin iframe'); if (f && e.source === f.contentWindow && e.data && e.data.zk === 'act') lastActivity = Date.now(); if (f && e.source === f.contentWindow && e.data && e.data.zk === 'lock') lockApp(); });
 
 /* ===== Sandık: yedek al / yedekten yükle ===== */
 function blobToDataURL(b) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
