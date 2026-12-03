@@ -220,6 +220,7 @@ tr.addB td.ar~td.sku::after{content:none!important}
 #rowadd{position:fixed;display:none;z-index:60;width:20px;height:20px;line-height:19px;border-radius:50%;background:#7fa07a;color:#fff;font:bold 16px Georgia,serif;text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(60,80,60,.3)}#rowadd:hover{background:#6a8f66}
 td.adc2 input.in{width:180px!important;max-width:180px;text-align:center;text-overflow:ellipsis}
 td.kgx{white-space:nowrap}td.kgx .olnk{margin-right:2px}td.kgx input.in{width:54px}
+td.skhl{background:linear-gradient(var(--hlc),var(--hlc)) center/calc(100% - 6px) calc(100% - 8px) no-repeat!important}
 .top{padding-right:84px}
 </style><div class="wrap" id="app"></div>
 <script>
@@ -264,7 +265,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='03.12.2026·4';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='03.12.2026·5';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const save=()=>{const d=dataJ();if(lastData!=null&&d!==lastData){ui.hist.push(lastData);if(ui.hist.length>30)ui.hist.shift();if(!ui.redoing)ui.redo=[]}lastData=d;try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
@@ -1583,7 +1584,7 @@ document.addEventListener('click',e=>{if(st.tab!=='urun')return;const h=e.target
 var HLX=document.createElement('canvas').getContext('2d');
 var HLC=['#e6a9a4','#f0c6ae','#eedcb0','#b5c5b9','#bed4d9','#c8d1d4','#dbb6bc','#cdc5cb'];
 function hlKey(i){const p=i?.dataset?.set;if(!p)return null;{const q=/^mal\|(.+)\|(\d+)$/.exec(p);if(q)return 'ml|'+st.malId+'|'+q[1]+'|'+q[2];const h=/^mh\|(\d+)\|(.+)\|(\d+)$/.exec(p);if(h)return 'ml|'+(st.malHist?.[+h[1]]?.id||h[1])+'|'+h[2]+'|'+h[3]}const m=/^u\|(\d+)\|(.+)$/.exec(p);if(m)return 'uk|'+(st.urun[+m[1]]?.kod||'')+'|'+m[2];const n=/^sale\|(\d+)\|(.+)$/.exec(p);if(n)return 'sk|'+(st.sales[+n[1]]?.id||n[1])+'|'+n[2];return p}
-function applyHL(){const H=st.hl||{};document.querySelectorAll('#app table input[data-set]').forEach(i=>{const k=hlKey(i),td=i.closest('td');if(!td)return;if(H[k]){td.classList.add('hlw');td.style.setProperty('--hlc',H[k]);const cs=getComputedStyle(i);HLX.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;const w=Math.max(24,Math.min(td.clientWidth-8,HLX.measureText(i.value||' ').width+22));td.style.setProperty('--hlw',w+'px');const al=cs.textAlign;td.classList.toggle('hll',al==='left'||al==='start');if(al==='left'||al==='start')td.style.setProperty('--hll',(i.getBoundingClientRect().left-td.getBoundingClientRect().left-10)+'px')}if(k&&(ui.hlSels||[]).includes(k))td.classList.add('hlsel')})}
+function applyHL(){const H=st.hl||{};document.querySelectorAll('#app td.hlsel').forEach(t=>t.classList.remove('hlsel'));document.querySelectorAll('#app table td.sku,#app table td.dsk').forEach(td=>{const k=skKey(td.closest('tr'));td.classList.toggle('hlsel',!!k&&(ui.hlSels||[]).includes(k));if(k&&H[k]){td.classList.add('skhl');td.style.setProperty('--hlc',H[k])}else{td.classList.remove('skhl');td.style.removeProperty('--hlc')}});document.querySelectorAll('#app table input[data-set]').forEach(i=>{const k=hlKey(i),td=i.closest('td');if(!td)return;if(H[k]){td.classList.add('hlw');td.style.setProperty('--hlc',H[k]);const cs=getComputedStyle(i);HLX.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;const w=Math.max(24,Math.min(td.clientWidth-8,HLX.measureText(i.value||' ').width+22));td.style.setProperty('--hlw',w+'px');const al=cs.textAlign;td.classList.toggle('hll',al==='left'||al==='start');if(al==='left'||al==='start')td.style.setProperty('--hll',(i.getBoundingClientRect().left-td.getBoundingClientRect().left-10)+'px')}if(k&&(ui.hlSels||[]).includes(k))td.classList.add('hlsel')})}
 /* boyama seçimi: tık = tek hücre · Ctrl ile tık = ekle/çıkar · Shift ile tık = aradaki hepsi */
 document.addEventListener('mousedown',e=>{ui.hlMod=e.button?null:(e.ctrlKey||e.metaKey)?'add':e.shiftKey?'range':null},true);
 document.addEventListener('focusin',e=>{const i=e.target;if(!i.matches?.('#app table input[data-set]'))return;const k=hlKey(i),mod=ui.hlMod;ui.hlMod=null;let S=ui.hlSels||[];
@@ -1595,16 +1596,15 @@ document.addEventListener('focusin',e=>{const i=e.target;if(!i.matches?.('#app t
 /* hücrenin boş kısmına tıklayınca da içindeki kutu seçilir (sadece yazının üstüne tıklamak gerekmesin) */
 document.addEventListener('mousedown',e=>{if(e.button||e.target.closest('input,select,button,a,.arr,.rv,.olnk,[data-hiderow],#rowadd'))return;const td=e.target.closest('#app table td');if(!td||td.matches('.sku,.dsk,.ar,.rn'))return;const L=td.querySelectorAll('input[data-set]');if(L.length!==1)return;
  e.preventDefault();const i=L[0];ui.hlMod=(e.ctrlKey||e.metaKey)?'add':e.shiftKey?'range':null;i.focus();i.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:e.ctrlKey,shiftKey:e.shiftKey}))},true);
-/* ürün koduna tıklayınca o satırın tamamı seçilir (Shift: aradaki satırlar, Ctrl: ekle/çıkar). Önceki hücre bırakılır, seçim başka yere kaymaz. */
-document.addEventListener('mousedown',e=>{if(e.button||e.target.closest('.arr,[data-hiderow],#rowadd,input'))return;const td=e.target.closest('#app table td.sku,#app table td.dsk');if(!td)return;const tr=td.closest('tr');
- const keys=r=>[...r.querySelectorAll('input[data-set]')].map(hlKey).filter(Boolean);if(!keys(tr).length)return;
+/* ürün koduna tıklayınca sadece o kod hücresi seçilir (boyanabilir). Shift: aradaki kodlar, Ctrl: ekle/çıkar. Önceki hücre bırakılır, seçim kaymaz. */
+function skKey(tr){const d=tr?.dataset||{},k=Object.keys(d).find(x=>/^(row|urow|trow|desi)$/.test(x));if(!k)return null;const v=k==='urow'?(st.urun[+d[k]]?.kod||''):d[k];return `sk|${st.tab}|${st.tab==='hesap'?st.site:''}|${k}|${v}`}
+document.addEventListener('mousedown',e=>{if(e.button||e.target.closest('.arr,[data-hiderow],#rowadd,input'))return;const td=e.target.closest('#app table td.sku,#app table td.dsk');if(!td)return;const tr=td.closest('tr'),k=skKey(tr);if(!k)return;
  e.preventDefault();const ae=document.activeElement;if(ae&&ae.matches?.('input,textarea'))ae.blur();
- const rk=r=>{const d=r.dataset,k=Object.keys(d).find(x=>/^(row|urow|trow|desi)$/.test(x));return k?`tr[data-${k}="${CSS.escape(d[k])}"]`:null},anc=ui.rowAnc&&document.querySelector('#app '+ui.rowAnc);
- let S;if(e.shiftKey&&anc&&anc.closest('table')===tr.closest('table')){const T=tr.closest('table'),a=Math.min(anc.rowIndex,tr.rowIndex),b=Math.max(anc.rowIndex,tr.rowIndex);S=[];for(let r=a;r<=b;r++)S.push(...keys(T.rows[r]))}
- else if(e.ctrlKey||e.metaKey){const K=keys(tr),cur=ui.hlSels||[];S=K.every(k=>cur.includes(k))?cur.filter(k=>!K.includes(k)):[...cur,...K.filter(k=>!cur.includes(k))];ui.rowAnc=rk(tr)}
- else{S=keys(tr);ui.rowAnc=rk(tr)}
- ui.hlSels=S;ui.hlSel=S[S.length-1]||null;ui.hlAnc=tr.querySelector('input[data-set]')?.dataset.set||null;
- document.querySelectorAll('#app table input[data-set]').forEach(x=>x.closest('td')?.classList.toggle('hlsel',S.includes(hlKey(x))))},true);
+ const rk=r=>{const d=r.dataset,x=Object.keys(d).find(z=>/^(row|urow|trow|desi)$/.test(z));return x?`tr[data-${x}="${CSS.escape(d[x])}"]`:null},anc=ui.rowAnc&&document.querySelector('#app '+ui.rowAnc);
+ let S;if(e.shiftKey&&anc&&anc.closest('table')===tr.closest('table')){const T=tr.closest('table'),a=Math.min(anc.rowIndex,tr.rowIndex),b=Math.max(anc.rowIndex,tr.rowIndex);S=[];for(let r=a;r<=b;r++){const kk=skKey(T.rows[r]);if(kk&&T.rows[r].querySelector('td.sku,td.dsk'))S.push(kk)}}
+ else if(e.ctrlKey||e.metaKey){const cur=ui.hlSels||[];S=cur.includes(k)?cur.filter(x=>x!==k):[...cur,k];ui.rowAnc=rk(tr)}
+ else{S=[k];ui.rowAnc=rk(tr)}
+ ui.hlSels=S;ui.hlSel=S[S.length-1]||null;ui.hlAnc=null;applyHL()},true);
 /* fareyle sürükleyerek seçme: bir hücreden basılı tutup diğerine sürükle (Excel gibi) */
 function selRange(a,b){const ta=a.closest('td'),tb=b.closest('td');if(!ta||!tb||ta.closest('table')!==tb.closest('table'))return;const T=tb.closest('table'),r1=Math.min(ta.parentElement.rowIndex,tb.parentElement.rowIndex),r2=Math.max(ta.parentElement.rowIndex,tb.parentElement.rowIndex),c1=Math.min(ta.cellIndex,tb.cellIndex),c2=Math.max(ta.cellIndex,tb.cellIndex),S=[];
  for(let r=r1;r<=r2;r++)for(const c of T.rows[r].cells)if(c.cellIndex>=c1&&c.cellIndex<=c2)c.querySelectorAll('input[data-set]').forEach(x=>{const kk=hlKey(x);if(kk&&!S.includes(kk))S.push(kk)});
