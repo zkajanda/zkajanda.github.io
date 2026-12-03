@@ -217,6 +217,7 @@ tr.addB td.ar,tr.addB td.rn,tr.addB td.sku,tr.addB td.dsk{box-shadow:inset 0 -3p
 tr.addB td.ar,tr.addB td.sku,tr.addB td.dsk{position:relative;z-index:7!important}
 tr.addB td.ar::after,tr.addB td.sku::after,tr.addB td.dsk::after{width:20px!important;height:20px!important;line-height:19px!important;bottom:-11px!important;left:2px!important;background:#7fa07a!important;font-size:16px!important;box-shadow:0 1px 4px rgba(60,80,60,.3)}
 tr.addB td.ar~td.sku::after{content:none!important}
+#rowadd{position:fixed;display:none;z-index:60;width:20px;height:20px;line-height:19px;border-radius:50%;background:#7fa07a;color:#fff;font:bold 16px Georgia,serif;text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(60,80,60,.3)}#rowadd:hover{background:#6a8f66}
 .top{padding-right:84px}
 </style><div class="wrap" id="app"></div>
 <script>
@@ -911,7 +912,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mAdd'
  if(e.key==='Enter'&&e.target.closest?.('tr.newfat'))addFat()});
 
 /* araya ekle: sadece gizleme okunun altında (ad/kod hücresinin altında değil) */
-function edge(tr,e){const td=e.target.closest?.('td.ar,td.sku,td.dsk');if(!td||e.target.closest('input'))return 0;const r=td.getBoundingClientRect();if(r.bottom-e.clientY>8)return 0;
+function edge(tr,e){return ui.forceEdge&&ui.forceEdge===tr?1:0}
+
+/* satır ekleme: satırın kod hücresine gelince sağ alt köşesinde + çıkar (gizleme okundan ayrı); tıklayınca altına ekler */
+function raEl(){let a=document.getElementById('rowadd');if(!a){a=document.createElement('span');a.id='rowadd';a.textContent='+';a.dataset.tip='Altına ekle';document.body.appendChild(a);
+ a.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation()},true);
+ a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const tr=ui.raTr;if(!tr||!document.contains(tr))return;const td=tr.querySelector('td.sku,td.dsk');const r=a.getBoundingClientRect();a.style.display='none';ui.forceEdge=tr;try{td.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:r.left,clientY:r.bottom}))}finally{ui.forceEdge=null}})}return a}
+document.addEventListener('mousemove',e=>{if(e.target.id==='rowadd')return;const a=raEl();const tr=e.target.closest?.('#app tr[data-row],#app tr[data-trow],#app tr[data-desi],#app tr[data-urow]');const td=tr?.querySelector('td.sku,td.dsk');
+ if(!tr||!td||ui.menu||document.getElementById('askp')||!e.target.closest('td.ar,td.rn,td.sku,td.dsk')){if(a.style.display!=='none'&&!(ui.raTr&&e.target.closest?.('tr')===ui.raTr))a.style.display='none';return}
+ const r=td.getBoundingClientRect();ui.raTr=tr;a.style.left=(r.right-22)+'px';a.style.top=(r.bottom-10)+'px';a.style.display='block'},true);
+addEventListener('scroll',()=>{const a=document.getElementById('rowadd');if(a)a.style.display='none'},true);
+function edgeOld(tr,e){const td=e.target.closest?.('td.ar,td.sku,td.dsk');if(!td||e.target.closest('input'))return 0;const r=td.getBoundingClientRect();if(r.bottom-e.clientY>8)return 0;
  if(td.classList.contains('sku')){if(tr.querySelector(':scope>td.ar'))return 0;const a=td.querySelector('.arr');if(a&&e.clientX>a.getBoundingClientRect().right+4)return 0}return 1}
 document.addEventListener('mousemove',e=>{const old=document.querySelector('tr.addT,tr.addB');const tr=e.target.closest?.('tr[data-row],tr[data-trow],tr[data-desi],tr[data-urow]');let d=0;if(tr&&!ui.menu)d=edge(tr,e);
  if(old&&(old!==tr||!d))old.classList.remove('addT','addB');if(tr&&d){tr.classList.toggle('addT',d<0);tr.classList.toggle('addB',d>0)}});
