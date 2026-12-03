@@ -213,6 +213,10 @@ body.dragsel #app table input{user-select:none;caret-color:transparent}body.drag
 @media(max-width:1180px){.cbar{grid-template-columns:minmax(0,1fr) auto}.cbar>.cmid{grid-column:1}.cbar>.sbi{grid-column:2;grid-row:1}}@media(max-width:760px){.cbar{grid-template-columns:minmax(0,1fr)}.cbar>.sbi{grid-column:1;grid-row:1}}
 #askp.cmi .mvc{display:flex;flex-wrap:wrap;gap:4px;max-width:360px;padding:3px}#askp.cmi .mvc .btn{padding:3px 10px}
 tr.cutrow td{background:repeating-linear-gradient(135deg,rgba(169,194,174,.18) 0 6px,transparent 6px 12px)!important;opacity:.75}
+tr.addB td.ar,tr.addB td.rn,tr.addB td.sku,tr.addB td.dsk{box-shadow:inset 0 -3px 0 #7fa07a!important;cursor:copy}
+tr.addB td.ar,tr.addB td.sku,tr.addB td.dsk{position:relative;z-index:7!important}
+tr.addB td.ar::after,tr.addB td.sku::after,tr.addB td.dsk::after{width:20px!important;height:20px!important;line-height:19px!important;bottom:-11px!important;left:2px!important;background:#7fa07a!important;font-size:16px!important;box-shadow:0 1px 4px rgba(60,80,60,.3)}
+tr.addB td.ar~td.sku::after{content:none!important}
 .top{padding-right:84px}
 </style><div class="wrap" id="app"></div>
 <script>
@@ -907,7 +911,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mAdd'
  if(e.key==='Enter'&&e.target.closest?.('tr.newfat'))addFat()});
 
 /* araya ekle: sadece gizleme okunun altında (ad/kod hücresinin altında değil) */
-function edge(tr,e){const td=e.target.closest?.('td.ar,td.sku,td.dsk');if(!td||e.target.closest('input'))return 0;const r=td.getBoundingClientRect();if(r.bottom-e.clientY>5)return 0;
+function edge(tr,e){const td=e.target.closest?.('td.ar,td.sku,td.dsk');if(!td||e.target.closest('input'))return 0;const r=td.getBoundingClientRect();if(r.bottom-e.clientY>8)return 0;
  if(td.classList.contains('sku')){if(tr.querySelector(':scope>td.ar'))return 0;const a=td.querySelector('.arr');if(a&&e.clientX>a.getBoundingClientRect().right+4)return 0}return 1}
 document.addEventListener('mousemove',e=>{const old=document.querySelector('tr.addT,tr.addB');const tr=e.target.closest?.('tr[data-row],tr[data-trow],tr[data-desi],tr[data-urow]');let d=0;if(tr&&!ui.menu)d=edge(tr,e);
  if(old&&(old!==tr||!d))old.classList.remove('addT','addB');if(tr&&d){tr.classList.toggle('addT',d<0);tr.classList.toggle('addB',d>0)}});
