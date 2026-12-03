@@ -821,7 +821,8 @@ function setVal(path,raw,t){const P=path.split('|');let v=raw;
  if(h==='tl'){(st.toplu[r[0]]||(st.toplu[r[0]]=[]))[+r[1]]=v;return}
  if(h==='mh'){const H=st.malHist[+r[0]].mal;(H[r[1]]||(H[r[1]]=[]))[+r[2]]=v;return}
  if(h==='mal'){(st.mal[r[0]]||(st.mal[r[0]]=[null,null,null,null]))[+r[1]]=v;return}
- if(h==='prod'&&r[2]==='kod'){st.prod[r[0]].kod[r[3]]=v;return}
+ if(h==='prod'&&!st.prod[r[0]])st.prod[r[0]]={kod:{}};   /* listede olmayan yeni ürün: önce kaydını aç */
+ if(h==='prod'&&r[2]==='kod'){(st.prod[r[0]].kod=st.prod[r[0]].kod||{})[r[3]]=v;return}
  if(h==='sale'){const x=st.sales[+r[0]];if(!x||v==null)return;if(r[1]==='adet'){const b=+x.fiyat||((+x.toplam||0)/(+x.adet||1));x.adet=v;x.toplam=Math.round(b*v*100)/100}else if(r[1]==='fiyat'){x.fiyat=v;x.toplam=Math.round(v*(+x.adet||1)*100)/100}return}
  if(h==='u'){st.urun[+r[0]][r[1]]=v;return}
  let o=h==='prod'?st.prod:h==='sites'?st.sites:st;const keys=h==='prod'||h==='sites'?r:P;
