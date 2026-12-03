@@ -218,6 +218,7 @@ tr.addB td.ar,tr.addB td.sku,tr.addB td.dsk{position:relative;z-index:7!importan
 tr.addB td.ar::after,tr.addB td.sku::after,tr.addB td.dsk::after{width:20px!important;height:20px!important;line-height:19px!important;bottom:-11px!important;left:2px!important;background:#7fa07a!important;font-size:16px!important;box-shadow:0 1px 4px rgba(60,80,60,.3)}
 tr.addB td.ar~td.sku::after{content:none!important}
 #rowadd{position:fixed;display:none;z-index:60;width:20px;height:20px;line-height:19px;border-radius:50%;background:#7fa07a;color:#fff;font:bold 16px Georgia,serif;text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(60,80,60,.3)}#rowadd:hover{background:#6a8f66}
+td.adc2 input.in{width:180px!important;max-width:180px;text-align:center;text-overflow:ellipsis}
 .top{padding-right:84px}
 </style><div class="wrap" id="app"></div>
 <script>
@@ -262,7 +263,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='03.12.2026·1';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='03.12.2026·2';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const save=()=>{const d=dataJ();if(lastData!=null&&d!==lastData){ui.hist.push(lastData);if(ui.hist.length>30)ui.hist.shift();if(!ui.redoing)ui.redo=[]}lastData=d;try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
@@ -448,7 +449,7 @@ function vMal(){st.malCol=st.malCol||{0:1,1:1,2:1,3:1};
  const G=['gS','gS','gT','gT'];
  for(const sku of Object.keys(st.mal).filter(match)){if(st.malHid[sku]){pend.push(sku);continue}flush();const m=st.mal[sku]||[];
   const old=H.map((h,i)=>st.malOpen[i]?MC.map(([j],q)=>`<td class="${mcc(j)}${q?'':' ls'}">${inp(`mh|${i}|${sku}|${j}`,h.mal[sku]?.[j])}</td>`).join(''):`<td class="hcol" data-mopen="${i}" title="${esc(h.ad)}"></td>`).join('');
-  body+=`<tr data-row="${esc(sku)}"><td class="ar" data-hiderow="${esc(sku)}">▸</td><td class="sku" data-sku="${esc(sku)}">${esc(sku)}${filled.has(sku)?'<span class="fdot" title="Site sayfasından dolduruldu"></span>':''}</td>${st.malAdHid?'<td class="hcol" data-maladshow></td>':`<td class="adc2">${esc(st.prod[sku]?.ad||'')}</td>`}${old}${MC.map(([i],q)=>`<td class="${mcc(i)}${!q&&H.length?' ls':''}">${inp(`mal|${sku}|${i}`,m[i])}</td>`).join('')}</tr>`}
+  body+=`<tr data-row="${esc(sku)}"><td class="ar" data-hiderow="${esc(sku)}">▸</td><td class="sku" data-sku="${esc(sku)}">${esc(sku)}${filled.has(sku)?'<span class="fdot" title="Site sayfasından dolduruldu"></span>':''}</td>${st.malAdHid?'<td class="hcol" data-maladshow></td>':`<td class="adc2">${inp(`prod|${sku}|ad`,st.prod[sku]?.ad,{t:'str',c:'w'})}</td>`}${old}${MC.map(([i],q)=>`<td class="${mcc(i)}${!q&&H.length?' ls':''}">${inp(`mal|${sku}|${i}`,m[i])}</td>`).join('')}</tr>`}
  flush();
  const NI=malNowIdx(),TD=todayL(),nowTip=i=>NI===i?' · şu an geçerli':'';
  const lhead=i=>{const L=i==='cur'?{ad:st.malAd}:H[i];return `<span class="mname" data-malname="${i}">${L.ad?esc(L.ad):'<span class="mnone">…</span>'}</span>${pill(i)}<span class="ib msm" data-maldate="${i}" data-tip="Tarihi değiştir">${IC.cal}</span>${H.length?`<span class="ib msm" data-maldel2="${i}" data-tip="Listeyi sil">${IC.trash}</span>`:''}`};
