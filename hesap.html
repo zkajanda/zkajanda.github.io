@@ -262,6 +262,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
+const HESAP_VERSION='03.12.2026·1';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const save=()=>{const d=dataJ();if(lastData!=null&&d!==lastData){ui.hist.push(lastData);if(ui.hist.length>30)ui.hist.shift();if(!ui.redoing)ui.redo=[]}lastData=d;try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};

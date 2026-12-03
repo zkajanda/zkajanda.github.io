@@ -3962,7 +3962,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '01.12.2026·2';
+const APP_VERSION = '03.12.2026·1';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4094,7 +4094,7 @@ function showHesap(hash = '') {
   closeHesap(); [...openModals].forEach(m => m.close()); if (sideWin) sideWin.close();
   window.HESAP_OK = true;
   const w = document.createElement('div'); w.id = 'hesapWin';
-  w.innerHTML = `<iframe src="hesap.html${hash}" title="Hesap"></iframe><div class="hesap-act"><button class="icon-btn" data-h="side" title="Yana al">${icon('panel')}</button><button class="icon-btn" data-h="close" title="Kapat">${icon('close')}</button></div>`;
+  w.innerHTML = `<iframe src="hesap.html?t=${Date.now()}${hash}" title="Hesap"></iframe><div class="hesap-act"><button class="icon-btn" data-h="side" title="Yana al">${icon('panel')}</button><button class="icon-btn" data-h="close" title="Kapat">${icon('close')}</button></div>`;
   document.body.appendChild(w);
   $('.hesap-act', w).onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return;
     if (b.dataset.h === 'close') return closeHesap();
@@ -4108,7 +4108,8 @@ function renderAccount(edit = false) {
   if (!edit) {
     p.innerHTML = `<div class="acc-row"><b>${esc(AUTH.user)}</b><button class="icon-btn" data-acc="edit" title="Düzenle">${icon('pencil')}</button></div>
       <div class="lock-btn"><button class="icon-btn" data-acc="lock" title="Kilitle (Ctrl+J)">${icon('lock')}</button><button class="icon-btn chest-btn" data-acc="chest" title="Sandık: yedek al / yedekten yükle">${icon('chest')}</button></div>
-      ${ON_WEB ? '<div class="g-row" id="gRow"></div>' : ''}<div class="app-ver">Sürüm ${APP_VERSION}</div>`;
+      ${ON_WEB ? '<div class="g-row" id="gRow"></div>' : ''}<div class="app-ver">Sürüm ${APP_VERSION}<br><span id="hesapVer"></span></div>`;
+    fetch('hesap.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = /HESAP_VERSION='([^']+)'/.exec(t); const e = document.getElementById('hesapVer'); if (e) e.textContent = 'Hesap ' + (m ? m[1] : '—'); }).catch(() => {});
     if (ON_WEB) gMeta().then(() => syncBadge());
   } else {
     p.innerHTML = `<form class="acc-form">
