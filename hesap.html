@@ -268,7 +268,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='05.12.2026·21';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='05.12.2026·22';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink','malLink','uAd','fs','cw','hAd'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const save=()=>{const d=dataJ();if(lastData!=null&&d!==lastData){ui.hist.push(lastData);if(ui.hist.length>30)ui.hist.shift();if(!ui.redoing)ui.redo=[]}lastData=d;try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
@@ -377,10 +377,10 @@ function fxCustom(k,sku,c,inp){const U=ucolsOf(k).filter(c=>c.tip==='fx'&&c.fx);
  const v=fxCtx(k,sku,{...inp,km:c.km,rk:c.rk,kd:c.kd,sp:c.sp,g:c.g,kar:c.kar,or:c.or,m:c.m,kg:c.kg,lj:c.lj});const nodes={};for(const u of U)nodes[u.id]=u.fx;fxRun(nodes,v);const o={};for(const u of U)o[u.id]=v[u.id];return o}
 function calc(k,sku,p,kom,o={}){if(fxMod())return calcFx(k,sku,p,kom,o);const s=st.sites[k];p=+p||0;
  const kg=o.kargo??kargo(k,sku),rk=(o.reklam??rkOf(k,sku))*p,kd=p-p/(1+kvR(k)),sp=(o.stopaj??s.stopaj)?p/(1+kvR(k))*((s.stp??1)/100):0,km=p*(+kom||0),lj=o.loj??ljOf(k,sku),m=o.m??malOf(k,sku);
- const g=kg+rk+kd+sp+km+lj,kar=p-g-m,c={kg,rk,kd,sp,km,lj,g,m,kar,or:m?kar/m:0};c.u=fxCustom(k,sku,c,{p,komr:+kom||0,rkr:o.reklam??rkOf(k,sku),kvr:kvR(k),spr:(o.stopaj??s.stopaj)?(s.stp??1)/100:0,pay:payOf(k,sku)});return c}
+ const g=kg+rk+kd+sp+km+lj,kar=p-g-m,c={kg,rk,kd,sp,km,lj,g,m,kar,or:m?kar/m:null};c.u=fxCustom(k,sku,c,{p,komr:+kom||0,rkr:o.reklam??rkOf(k,sku),kvr:kvR(k),spr:(o.stopaj??s.stopaj)?(s.stp??1)/100:0,pay:payOf(k,sku)});return c}
 function fxIn(k,sku,p,kom,o){const s=st.sites[k];return{p:+p||0,komr:+kom||0,kg:o.kargo??kargo(k,sku),rkr:o.reklam??rkOf(k,sku),kvr:kvR(k),spr:(o.stopaj??s.stopaj)?(s.stp??1)/100:0,lj:o.loj??ljOf(k,sku),m:o.m??malOf(k,sku),pay:payOf(k,sku)}}
 function calcFx(k,sku,p,kom,o={}){const v=fxCtx(k,sku,fxIn(k,sku,p,kom,o)),nodes={};for(const id of FXK)nodes[id]=fxOf(id);for(const u of ucolsOf(k))if(u.tip==='fx'&&u.fx)nodes[u.id]=u.fx;fxRun(nodes,v);
- const c={kg:v.kg,rk:v.rk,kd:v.kd,sp:v.sp,km:v.km,lj:v.lj,g:v.g,m:v.m,kar:v.kar,or:v.or,u:{}};for(const u of ucolsOf(k))if(u.tip==='fx')c.u[u.id]=v[u.id];return c}
+ const c={kg:v.kg,rk:v.rk,kd:v.kd,sp:v.sp,km:v.km,lj:v.lj,g:v.g,m:v.m,kar:v.kar,or:v.m&&isFinite(v.or)?v.or:null,u:{}};for(const u of ucolsOf(k))if(u.tip==='fx')c.u[u.id]=v[u.id];return c}
 const payOf=(k,sku)=>{const s=st.sites[k];return(s.payO[sku]??s.pay)/100};
 function oneri(k,sku,kom){const s=st.sites[k],m=malOf(k,sku);if(!m)return null;
  if(fxMod()){const want=m*payOf(k,sku),f=p=>calcFx(k,sku,p,kom).kar-want;let lo=0,hi=Math.max(100,m*4);for(let i=0;i<40&&!(f(hi)>=0);i++)hi*=2;if(!(f(hi)>=0))return null;for(let i=0;i<60;i++){const md=(lo+hi)/2;if(f(md)>=0)hi=md;else lo=md}return r9(hi-1e-7)}
@@ -689,7 +689,7 @@ function vHesap(){
  for(const sku of Object.keys(s.rows).filter(match)){
   if(isHid(sku)){pend.push(sku);continue}
   flush();
-  const[p,kom]=s.rows[sku],c=calc(k,sku,p,kom),o=oneri(k,sku,kom),isLow=o&&p<o&&Math.round(c.or*100)<Math.round(PAY(sku)*100);if(isLow)low++;
+  const[p,kom]=s.rows[sku],c=calc(k,sku,p,kom),o=oneri(k,sku,kom),isLow=o&&+p>0&&c.or!=null&&p<o&&Math.round(c.or*100)<Math.round(PAY(sku)*100);if(isLow)low++;
   const po=s.payO[sku]!=null,ed=ui.editP===k+'|'+sku,kg=kargo(k,sku),dh=`data-dblh="${esc(k+'|'+sku)}"`;
   const it=s.top[sku]||{},has=x=>it[x]!=null&&it[x]!=='';
   const dP=vw?p*(1-v.pct/100):p*(1+(s.indZ?1:-1)*s.ind/100),dK=vw?(v.od==='nakit'?v.nakit:v.kart)/100:kom;
@@ -702,21 +702,21 @@ function vHesap(){
    kdv:`<td class="gS">${f0(c.kd)}</td>`,stp:`<td class="gS">${s.stopaj?f0(c.sp):'—'}</td>`,loj:`<td class="gS">${f0(c.lj)}</td>`,
    tmal:`<td class="gT">${f0(tc.m)}</td>`,trek:`<td class="gT">${f0(tc.rk)}</td>`,tkdv:`<td class="gT">${f0(tc.kd)}</td>`,tstp:`<td class="gT">${s.stopaj?f0(tc.sp):'—'}</td>`,
    hmal:`<td class="gH" ${dh}>${f0(hc.m)}</td>`,hkg:`<td class="gH" ${dh}>${f0(hc.kg)}</td>`,hrek:`<td class="gH" ${dh}>${showH&&hv[0]!=null?f0(hc.rk):''}</td>`,hkdv:`<td class="gH" ${dh}>${showH&&hv[0]!=null?f0(hc.kd):''}</td>`,hstp:`<td class="gH" ${dh}>${showH&&hv[0]!=null?(s.stopaj?f0(hc.sp):'—'):''}</td>`,
-   gider:`<td class="gS">${f0(c.g)}</td>`,kar:`<td class="gS">${f0(c.kar)}</td>`,or:`<td class="gS or ${c.or<0?'neg':''}">${+p?pc(c.or):''}</td>`,
+   gider:`<td class="gS">${f0(c.g)}</td>`,kar:`<td class="gS">${+p>0?f0(c.kar):'0'}</td>`,or:`<td class="gS or ${+p>0&&c.or<0?'neg':''}">${+p>0?pc(c.or):pc(0)}</td>`,
    oneri:`<td class="gS pay ${isLow?'neg':''} ${po?'ovr':''}">${ed?`<input class="box" id="payIn" value="${Math.round(payOf(k,sku)*100)}">`:f0(o)}</td>`,
    tk:`<td class="gS tk">${isLow?`<span class="ok" data-apply="${esc(sku)}">✓</span>`:''}</td>`,
    tp:`<td class="gT pc"><input class="in ${has('fiyat')&&dif(it.fiyat,dP)?'man':''}" data-set="top|${esc(k)}|${esc(sku)}|fiyat" data-t="num" data-x="${nvx(it.fiyat)}" value="${nv(it.fiyat)}" placeholder="${f0(dP)}">${has('fiyat')?`<span class="rv" data-rv="top|${esc(k)}|${esc(sku)}|fiyat" data-tip="Hesaplanana dön">↺</span>`:''}</td>`,
    tkg:`<td class="gT ${!has('kargo')&&kgWarn(k,sku)?'wcell':''}" ${!has('kargo')&&kgWarn(k,sku)?`title="${kgWarn(k,sku)}"`:''}><input class="in s ${has('kargo')&&dif(it.kargo,kg)?'man':''}" data-set="top|${esc(k)}|${esc(sku)}|kargo" data-t="num" data-x="${nvx(it.kargo)}" value="${nv(it.kargo)}" placeholder="${f0(tk)}">${has('kargo')?`<span class="rv" data-rv="top|${esc(k)}|${esc(sku)}|kargo" data-tip="Hesaplanana dön">↺</span>`:''}</td>`,
    tkom:`<td class="gT"><input class="in s ${has('kom')&&dif(it.kom*100,dK*100)?'man':''}" data-set="top|${esc(k)}|${esc(sku)}|kom" data-t="pct" value="${has('kom')?nv(pv(it.kom)):''}" placeholder="${nv(pv(dK))}">${has('kom')?`<span class="rv" data-rv="top|${esc(k)}|${esc(sku)}|kom" data-tip="Hesaplanana dön">↺</span>`:''}</td>`,
-   tkar:`<td class="gT">${f0(tc.kar)}</td>`,tor:`<td class="gT or ${tc.or<0?'neg':''}">${pc(tc.or)}</td>`,gap:'<td class="gap"></td>',
+   tkar:`<td class="gT">${tp>0?f0(tc.kar):'0'}</td>`,tor:`<td class="gT or ${tp>0&&tc.or<0?'neg':''}">${tp>0?pc(tc.or):pc(0)}</td>`,gap:'<td class="gap"></td>',
    hp:`<td class="gH pc" ${dh}><input class="in" ${ro} data-set="sites|${esc(k)}|hafta|${esc(sku)}|0" data-t="num" data-x="${showH?nvx(hv[0]):''}" value="${showH?nv(hv[0]):''}"></td>`,
    hkom:`<td class="gH" ${dh}><input class="in s" ${ro} data-set="sites|${esc(k)}|hafta|${esc(sku)}|1" data-t="pct" data-x="${showH?nvx(pv(hv[1])):''}" value="${showH?nv(pv(hv[1])):''}" placeholder="${showH?'':nv(pv(kom))}"></td>`,
-   hkar:`<td class="gH" ${dh}>${showH&&hv[0]!=null?f0(hc.kar):''}</td>`,hor:`<td class="gH or ${showH&&hv[0]!=null&&hc.or<0?'neg':''}" ${dh}>${showH&&hv[0]!=null?pc(hc.or):''}</td>`};
-  {const E=h=>h.replace(/^(<td[^>]*>)[\s\S]*(<\/td>)$/,'$1$2');if(!(malOf(k,sku)>0)){X.kar=E(X.kar);X.or=E(X.or);if(!ed){X.oneri=E(X.oneri);X.tk=E(X.tk)}X.hkar=E(X.hkar);X.hor=E(X.hor);X.hmal=E(X.hmal)}if(!(malTop(k,sku)>0)){X.tkar=E(X.tkar);X.tor=E(X.tor);X.tmal=E(X.tmal)}}
+   hkar:`<td class="gH" ${dh}>${showH&&hv[0]!=null?(+hv[0]>0?f0(hc.kar):'0'):''}</td>`,hor:`<td class="gH or ${showH&&hv[0]!=null&&+hv[0]>0&&hc.or<0?'neg':''}" ${dh}>${showH&&hv[0]!=null?(+hv[0]>0?pc(hc.or):pc(0)):''}</td>`};
+  
   for(const u of UC){const g=u.sec,gc=GC[g],cc=g==='S'?c:g==='H'?hc:tc,show=g!=='H'||(showH&&hv[0]!=null);
    X['u:'+u.id+':'+g]=u.tip==='fx'?`<td class="${gc} fxc">${show?`<input class="in s fx" readonly data-set="fxv|${esc(u.id)}|${esc(k)}|${esc(sku)}" value="${u.fx?fF(cc.u?.[u.id],u.fmt):''}">`:''}</td>`
     :`<td class="${gc}"><input class="in s" data-set="uv|${esc(u.id)}|${esc(k)}|${esc(sku)}" data-t="${u.fmt==='pct'?'pct':'num'}" value="${uvOf(u.id,k,sku)==null?'':fF(uvOf(u.id,k,sku),u.fmt)}"></td>`}
-  if(+p&&Math.round(c.or*100)<Math.round(PAY(sku)*100))X.or=lowW(X.or);
+  if(+p&&c.or!=null&&Math.round(c.or*100)<Math.round(PAY(sku)*100))X.or=lowW(X.or);
   X.rn=`<td class="rn">${RN[sku]}</td>`;
   body+=`<tr data-row="${esc(sku)}">${L.map(c=>c.hid?`<td class="hcol" data-cols="${c.keys.join(' ')}"></td>`:X[c.id].replace('<td','<td data-c="'+c.id+'"')).join('')}</tr>`}
  flush();
@@ -1505,7 +1505,7 @@ function pickShow(anchor,e,list,apply){closeAsk();const d=document.createElement
 function tCfg(){st.tcfg=st.tcfg||{src:'tmin',car:'',kdv:10};return st.tcfg}
 function topluCalc(sku){const t=st.toplu[sku]||[],c=tCfg(),p=+t[4]||0,mm=malNow()[mkey(sku)],m=mm&&mm[SRCI[c.src]]!=null?+mm[SRCI[c.src]]:0;
  const p0=st.prod[sku],d=p0&&p0.b&&p0.e&&p0.y?Math.ceil(p0.b*p0.e*p0.y/3000):null;const kgD=c.car&&st.car[c.car]&&d!=null?look(st.car[c.car],d):0;
- const kg=st.tk?.[sku]!=null?+st.tk[sku]:kgD,kom=st.tc?.[sku]!=null?+st.tc[sku]:0,kv=(+c.kdv||0)/100,kd=p-p/(1+kv),km=p*kom,kar=p-m-kg-km-kd;return{p,m,kg,kgD,kom,kd,kar,or:m?kar/m:0}}
+ const kg=st.tk?.[sku]!=null?+st.tk[sku]:kgD,kom=st.tc?.[sku]!=null?+st.tc[sku]:0,kv=(+c.kdv||0)/100,kd=p-p/(1+kv),km=p*kom,kar=p-m-kg-km-kd;return{p,m,kg,kgD,kom,kd,kar,or:m?kar/m:null}}
 function vToplu(){const c=tCfg();const keys=Object.keys(st.toplu).filter(match),TRN={};Object.keys(st.toplu).forEach((x,i)=>TRN[x]=i+1);
  st.tHid=st.tHid||{};let pend=[],out='';const flush=()=>{if(pend.length){out+=`<tr class="hidline" data-unhide="${esc(pend.join('\u0001'))}"><td colspan="9"></td></tr>`;pend=[]}};
  for(const sku of keys){if(st.tHid[sku]){pend.push(sku);continue}flush();out+=(sku=>{const t=st.toplu[sku],x=topluCalc(sku);
