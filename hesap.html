@@ -261,12 +261,14 @@ if(st.malPinCur!=null||(st.malHist||[]).some(h=>h.pin)){delete st.malPinCur;(st.
 if(st.mal&&!st.mal9&&D.mal9){for(const k in st.mal){const e=D.mal9.cur[k];if(e)st.mal[k]=[...(st.mal[k]||[]).slice(0,4),...e]}(st.malHist||[]).forEach((h,j)=>{const H2=D.mal9.hist[j];if(H2)for(const k in h.mal)if(H2[k])h.mal[k]=[...h.mal[k].slice(0,4),...H2[k]]});st.mal9=1}
 if(st.urun&&!st.mkFill){const K=Object.keys(st.mal||{});for(const u of st.urun){if(u.mk)continue;const U2=u.kod.toLocaleUpperCase('tr');let best=null;for(const c of K){const C=c.toLocaleUpperCase('tr');if(U2.startsWith(C)&&(!best||C.length>best.length))best=c}if(best)u.mk=best}st.mkFill=1}
 if(!st.rkMig){for(const k in st.sites){const S=st.sites[k];if(+S.reklam){for(const r of Object.values(S.rows||{}))if(r&&(r[2]==null||r[2]===''))r[2]=S.reklam}S.reklam=0}st.rkMig=1}
+/* 05.12: lojistik bedeli bütün sitelerden silinir (yedeği st.ljBak'ta durur), hangi sitelerden silindiği bir kez gösterilir */
+if(!st.ljClr){const out=[];st.ljBak={};for(const k in st.sites){const S=st.sites[k];let n=0;const B={};for(const[sku,r]of Object.entries(S.rows||{}))if(r&&r[3]!=null&&r[3]!==''&&+r[3]){B[sku]=r[3];r[3]=null;n++}if(+S.loj){B['*']=S.loj;S.loj=0;n=n||Object.keys(S.rows||{}).length}if(Object.keys(B).length){st.ljBak[k]=B;out.push(`${k} (${n})`)}}st.ljClr=1;if(out.length)st.ljMsg='Lojistik silindi: '+out.join(', ')}
 if(!st.lojFix){for(const k in st.sites){const S=st.sites[k];for(const r of Object.values(S.rows||{})){const l=r[3]!=null&&r[3]!==''?+r[3]:+(S.loj||0);if(l>0&&(r[5]==null||r[5]===''))r[5]=l;r[3]=null}S.loj=0}st.lojFix=1}
 if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.malAug2=1}
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='05.12.2026·14';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='05.12.2026·20';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink','malLink','uAd','fs','cw','hAd'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const save=()=>{const d=dataJ();if(lastData!=null&&d!==lastData){ui.hist.push(lastData);if(ui.hist.length>30)ui.hist.shift();if(!ui.redoing)ui.redo=[]}lastData=d;try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
@@ -394,7 +396,7 @@ function render(){ui.rPend=0;
  const a=document.getElementById('app'),fy=window.scrollY,ae=document.activeElement?.dataset?.set;const scK=st.tab+'|'+(st.site||''),scP=ui.scK===scK?[...a.querySelectorAll('.scroll')].map(x=>[x.scrollTop,x.scrollLeft]):[];ui.scK=scK;
  a.innerHTML=lockNag()+`<div class="top"><h1><span class="bt">Hesap</span></h1><div class="nrow top5">${TABS.map(([k,n,c])=>`<button class="nb ${st.tab===k?'on':''}" data-tab="${k}" style="--c:${c}">${n}</button>`).join('')}</div>
  <span class="topu">${ICARD()?'':tbIcons()+`<button class="btn undo" data-act="undo" data-tip="Geri al" ${ui.hist.length||ui.draft?'':'disabled'}>↶</button>`}</span>${st.tab!=='urun'&&st.tab!=='hesap'?'':`<input class="q" id="q" placeholder="Ürün ara" value="${esc(st.tab==='hesap'?(st.qf||''):st.q)}">`}${st.tab==='hesap'&&st.sites[st.site]?'<div class="fxbar" id="fxbar"></div>':''}</div>`+(()=>{try{return({urun:vUrun,maliyet:vMal,kargo:vKargo,satis:vSatis,hesap:vHesap}[st.tab])()}catch(err){console.error(err);return `<div class="card empty">Bu ekran açılamadı: ${esc(err.message)}</div>`}})()+('')+(ui.files?vFiles():'')+(ui.offer?vOffer():'')+(ui.firma?vFirma():'');
- lockInputs();applySort();applyHL();applyFs();applyCW();freeze();if(st.tab==='hesap')fxBarUpd();
+ lockInputs();applySort();applyHL();applyFs();applyCW();freeze();if(st.ljMsg){const m=st.ljMsg;delete st.ljMsg;save();setTimeout(()=>toast(m),400)}if(st.tab==='hesap')fxBarUpd();
  window.scrollTo(0,fy);a.querySelectorAll('.scroll').forEach((x,i)=>{if(scP[i]){x.scrollTop=scP[i][0];x.scrollLeft=scP[i][1]}});
  if(ae){const el=document.querySelector(`[data-set="${CSS.escape(ae)}"]`);el&&el.focus()}
  if(ui.navPending&&!document.getElementById('askp')){const tp=ui.navPending;ui.navPending=null;const n=document.querySelector(`[data-set="${CSS.escape(tp)}"]`);if(n){ui.edit=tp;n.readOnly=false;if(n.dataset.x)n.value=n.dataset.x;n.dataset.orig=n.value;n.focus();n.select()}}
@@ -681,13 +683,13 @@ function vHesap(){
  const s=st.sites[k],C=Object.keys(st.car),vw=k==='VW',v=s.vw;s.top=s.top||{};s.hid=s.hid||{};
  const UC=ucolsOf(k);const L=layout((()=>{const sp=spec(vw);for(const u of UC){const e=['u:'+u.id+':'+u.sec,u.sec,u.ad,'u_'+u.id],at=u.sec==='S'?sp.findIndex(c=>c[0]==='oneri'):u.sec==='H'?sp.findIndex(c=>c[0]==='gap'):sp.length;sp.splice(at<0?sp.length:at,0,e)}return sp})()),N=L.length;
  const RN={};Object.keys(s.rows).forEach((x,i)=>RN[x]=i+1);const PAY=sku=>payOf(k,sku);
- const isHid=sku=>s.hid[sku]||(st.hideZero&&!(+s.rows[sku][0]));
+ const isHid=sku=>s.hid[sku]||(st.hideZero&&!(+s.rows[sku][0])&&!s.zshow?.[sku]);
  let body='',pend=[],low=0;
  const flush=()=>{if(pend.length){body+=`<tr class="hidline" data-unhide="${esc(pend.join('\u0001'))}"><td colspan="${N}"></td></tr>`;pend=[]}};
  for(const sku of Object.keys(s.rows).filter(match)){
   if(isHid(sku)){pend.push(sku);continue}
   flush();
-  const[p,kom]=s.rows[sku],c=calc(k,sku,p,kom),o=oneri(k,sku,kom),isLow=o&&p<o;if(isLow)low++;
+  const[p,kom]=s.rows[sku],c=calc(k,sku,p,kom),o=oneri(k,sku,kom),isLow=o&&p<o&&Math.round(c.or*100)<Math.round(PAY(sku)*100);if(isLow)low++;
   const po=s.payO[sku]!=null,ed=ui.editP===k+'|'+sku,kg=kargo(k,sku),dh=`data-dblh="${esc(k+'|'+sku)}"`;
   const it=s.top[sku]||{},has=x=>it[x]!=null&&it[x]!=='';
   const dP=vw?p*(1-v.pct/100):p*(1+(s.indZ?1:-1)*s.ind/100),dK=vw?(v.od==='nakit'?v.nakit:v.kart)/100:kom;
@@ -714,7 +716,7 @@ function vHesap(){
   for(const u of UC){const g=u.sec,gc=GC[g],cc=g==='S'?c:g==='H'?hc:tc,show=g!=='H'||(showH&&hv[0]!=null);
    X['u:'+u.id+':'+g]=u.tip==='fx'?`<td class="${gc} fxc">${show?`<input class="in s fx" readonly data-set="fxv|${esc(u.id)}|${esc(k)}|${esc(sku)}" value="${u.fx?fF(cc.u?.[u.id],u.fmt):''}">`:''}</td>`
     :`<td class="${gc}"><input class="in s" data-set="uv|${esc(u.id)}|${esc(k)}|${esc(sku)}" data-t="${u.fmt==='pct'?'pct':'num'}" value="${uvOf(u.id,k,sku)==null?'':fF(uvOf(u.id,k,sku),u.fmt)}"></td>`}
-  if(+p&&c.or<PAY(sku))X.or=lowW(X.or);
+  if(+p&&Math.round(c.or*100)<Math.round(PAY(sku)*100))X.or=lowW(X.or);
   X.rn=`<td class="rn">${RN[sku]}</td>`;
   body+=`<tr data-row="${esc(sku)}">${L.map(c=>c.hid?`<td class="hcol" data-cols="${c.keys.join(' ')}"></td>`:X[c.id].replace('<td','<td data-c="'+c.id+'"')).join('')}</tr>`}
  flush();
@@ -939,17 +941,17 @@ document.addEventListener('click',e=>{
  if(a==='close')ui.menu=null;
  else if(a==='fill'){const fi=m.fill;ui.menu=null;render();doFill(fi);return}
  else if(a==='up'||a==='down'){m.mode='add';m.after=a==='down';render();document.getElementById('mAdd').focus();return}
- else if(a==='mvup'||a==='mvdn'){const T=tbl(),ks=Object.keys(T.rows),vis=ks.filter(x=>!T.hid[x]&&!(T.zero&&st.hideZero&&!(+T.rows[x][0]))&&match(x)),vi=vis.indexOf(m.sku),nb=vis[vi+(a==='mvup'?-1:1)];
+ else if(a==='mvup'||a==='mvdn'){const T=tbl(),ks=Object.keys(T.rows),vis=ks.filter(x=>!T.hid[x]&&!(T.zero&&st.hideZero&&!(+T.rows[x][0])&&!st.sites[st.site]?.zshow?.[x])&&match(x)),vi=vis.indexOf(m.sku),nb=vis[vi+(a==='mvup'?-1:1)];
   if(nb){const i=ks.indexOf(m.sku),j=ks.indexOf(nb);ks.splice(i,1);ks.splice(ks.indexOf(nb)+(a==='mvdn'?1:0),0,m.sku);T.set(Object.fromEntries(ks.map(x=>[x,T.rows[x]])))}
   m.x=m.x;render();save();return}
- else if(a==='zero'){st.hideZero=!st.hideZero;ui.menu=null}
+ else if(a==='zero'){st.hideZero=!st.hideZero;if(st.hideZero)for(const S of Object.values(st.sites))delete S.zshow;ui.menu=null}
  else if(a==='del'){m.mode='del'}
  else if(a==='delok'){if(m.fat){st.fat=st.fat.filter(z=>z.id!==m.fat)}else{snap();tbl().del(m.sku)}ui.menu=null;setTimeout(()=>toast((m.fat?'':base(m.sku)+' ')+'silindi'),60)}
  else if(a==='hidecol'){st.cols[m.col]=0;ui.menu=null}
  else if(a==='addok')return addRow();
  save();render()});
 function addRow(){const m=ui.menu,T=tbl(),sku=(document.getElementById('mAdd').value||'').trim();if(!sku)return;
- if(T.rows[sku]){ui.menu=null;const was=!!T.hid?.[sku];if(was)delete T.hid[sku];save();render();setTimeout(()=>{toast(was?sku+' zaten listedeydi, gizliydi · açıldı':sku+' zaten listede');document.querySelector(`#app tr[data-row="${CSS.escape(sku)}"]`)?.scrollIntoView({block:'center'})},60);return}
+ if(T.rows[sku]){ui.menu=null;const was=!!T.hid?.[sku]||(T.zero&&st.hideZero&&!(+T.rows[sku]?.[0])&&!st.sites[st.site]?.zshow?.[sku]);if(T.hid?.[sku])delete T.hid[sku];zShow(T,[sku]);save();render();setTimeout(()=>{toast(was?sku+' zaten listedeydi, gizliydi · açıldı':sku+' zaten listede');document.querySelector(`#app tr[data-row="${CSS.escape(sku)}"]`)?.scrollIntoView({block:'center'})},60);return}
  if(!st.prod[sku])st.prod[sku]={ad:'',barkod:'',asin:'',b:null,e:null,y:null,kod:{}};
  T.set(insertKey(T.rows,sku,T.newRow(),m.sku,m.after));ui.menu=null;ui.edit=T.focus(sku);save();render();setTimeout(()=>toast(sku+' eklendi'),60);
  const el=document.querySelector(`[data-set="${CSS.escape(T.focus(sku))}"]`);el&&(el.dataset.orig=el.value,el.focus(),el.select())}
@@ -1210,11 +1212,11 @@ document.addEventListener('copy',e=>{const a=document.activeElement;if(!a?.match
 function clipPut(txt){const keep=ui.hlSels?[...ui.hlSels]:null,anc=ui.hlSel,a=document.activeElement,t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(t);t.focus();t.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();try{a?.focus?.({preventScroll:true})}catch(_){}if(keep){ui.hlSels=keep;ui.hlSel=anc;applyHL()}if(!ok)try{navigator.clipboard?.writeText(txt)}catch(_){}return true}
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=='c')return;const a=document.activeElement;
  if(a?.matches?.('input')&&!a.readOnly&&a.selectionStart!==a.selectionEnd&&selInputs().length<2)return;
- const L=a?.matches?.('#app table input[data-set]')?selInputs():[];let txt='',n=0;
+ const L=(a?.matches?.('#app table input[data-set]')||!a?.matches?.('input,textarea,select'))?selInputs():[];let txt='',n=0;
  if(L.length>=2){const rows=new Map();for(const i of L){const tr=i.closest('tr');if(!rows.has(tr))rows.set(tr,[]);rows.get(tr).push(cellTxt(i))}txt=[...rows.values()].map(r=>r.join('\t')).join('\n');n=L.length}
  else if(!a?.matches?.('input,textarea,select')){const T=[...document.querySelectorAll('#app td.sku.hlsel,#app td.dsk.hlsel')];if(T.length){txt=T.map(td=>{const k=skKey(td.closest('tr'));return base(k?k.split('|').slice(4).join('|'):td.textContent.trim())}).join('\n');n=T.length}}
  if(!txt)return;e.preventDefault();e.stopPropagation();clipPut(txt);toast(`${n} hücre kopyalandı`)},true);
-document.addEventListener('paste',e=>{let t0=e.target;if(!t0?.matches?.('#app table input[data-set]')||t0.dataset.draft)return;
+document.addEventListener('paste',e=>{let t0=e.target;if(!t0?.matches?.('#app table input[data-set]')){const L0=selInputs();if(!L0.length||document.activeElement?.matches?.('input,textarea,select'))return;t0=L0[0]}if(t0.dataset.draft)return;
  if(st.tab==='urun'&&ui.cut&&/^u\|\d+\|/.test(t0.dataset.set)){e.preventDefault();urunMove(ui.cut,+t0.dataset.set.split('|')[1]);return}
 let txt=(e.clipboardData?.getData('text/plain')||'').replace(/\r/g,'').replace(/\n+$/,'');const L=selInputs();
  const multi=/[\n\t]/.test(txt);if(!multi&&L.length<2)return;e.preventDefault();const jobs=[];
@@ -1296,14 +1298,16 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-srcp]');if
 document.addEventListener('mousedown',e=>{const p=document.querySelector('#askp.srcp');if(p&&!p.contains(e.target)&&!e.target.closest('[data-srcp]'))p.remove()},true);
 
 function hidChip(n,kind){return n?`<span class="hidall" data-hidall="${kind}" data-tip="Gizliler">${IC.eyeoff}<b>${n}</b></span>`:''}
-function unhidePick(u,e,H){closeAsk();const T=H==='u'?{hid:st.uHid,rows:{},zero:false}:tbl(),list=(u.dataset.unhide||u.dataset.uunhide).split('\u0001');if(list.length===1){delete T.hid[list[0]];save();render();toast('Gösterildi');return}   /* tek gizli satır: sormadan aç */const d=document.createElement('div');d.id='askp';d.className='cmenu uhp';
+/* 0 fiyatlı gizli satırı tek tek aç: o satır gizlenmez, diğer 0 fiyatlılar gizli kalır */
+function zShow(T,L){const S=st.sites[st.site];if(!T.zero||!st.hideZero||!S)return;for(const x of L)if(!(+T.rows[x]?.[0]))(S.zshow=S.zshow||{})[x]=1}
+function unhidePick(u,e,H){closeAsk();const T=H==='u'?{hid:st.uHid,rows:{},zero:false}:tbl(),list=(u.dataset.unhide||u.dataset.uunhide).split('\u0001');if(list.length===1){delete T.hid[list[0]];zShow(T,list);save();render();toast('Gösterildi');return}   /* tek gizli satır: sormadan aç */const d=document.createElement('div');d.id='askp';d.className='cmenu uhp';
  d.style.left=Math.min(e.clientX,innerWidth-240)+'px';d.style.top=Math.min(e.clientY+6,innerHeight-60-list.length*28)+'px';
  d.innerHTML=`${list.map(s=>`<label><input type="checkbox" value="${esc(s)}"> ${esc(base(s))}${s.includes('#')?'<sup>'+s.split('#')[1]+'</sup>':''}</label>`).join('')}
   <div class="mrow"><button class="btn g" data-uh="sel">Göster</button><button class="btn" data-uh="all">Tümü</button></div>`;
  document.body.appendChild(d);ui.askOk=null;
  d.addEventListener('click',ev=>{const b=ev.target.closest('[data-uh]');if(!b)return;ev.stopPropagation();
   const pick=b.dataset.uh==='all'?list:[...d.querySelectorAll('input:checked')].map(i=>i.value);if(!pick.length)return;
-  for(const s of pick)delete T.hid[s];if(T.zero&&st.hideZero&&pick.some(x=>!(+T.rows[x]?.[0])))st.hideZero=false;d.remove();save();render()})}
+  for(const s of pick)delete T.hid[s];zShow(T,pick);d.remove();save();render()})}
 document.addEventListener('mousedown',e=>{const p=document.querySelector('#askp.uhp');if(p&&!p.contains(e.target))p.remove()},true);
 
 document.addEventListener('click',e=>{const d=e.target.closest('[data-stog]');if(!d)return;e.stopPropagation();const[k,sku]=d.dataset.stog.split('|');const s=st.sites[k],o=onSite(k,sku);
