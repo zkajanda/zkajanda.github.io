@@ -269,7 +269,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='07.12.2026·8';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='09.12.2026·1';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink','malLink','uAd','fs','cw','hAd'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const save=()=>{const d=dataJ();if(lastData!=null&&d!==lastData){ui.hist.push(lastData);if(ui.hist.length>30)ui.hist.shift();if(!ui.redoing)ui.redo=[]}lastData=d;try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
@@ -1113,9 +1113,10 @@ function vFiles(){const k=ui.files,arc=k==='HESAP';const L=arc?Object.entries(st
   ${arc?'':`<span class="ib big" data-offer="${k}" data-tur="tek" title="Yeni belge">${IC.plus}</span><label class="ib big" title="Dosya ekle">${IC.clip}<input type="file" multiple hidden data-fadd="${k}"></label><span class="ib big" data-firma="1" title="Firma bilgileri">${IC.gear}</span>`}<span class="ib big" data-fclose="1">×</span></div>
   ${L.length?`<div class="scroll"><table class="h3"><tr><th>Tarih</th><th class="l">Dosya</th>${arc?'<th class="l">Yer</th>':''}<th></th></tr>${rows}</table></div>`:''}</div></div>`}
 const priceOf=(k,sku)=>k==='TOPLU'?(+(st.toplu[sku]||[])[4]||0):(+st.sites[k].rows[sku]?.[0]||0);
-const skuPool=k=>k==='TOPLU'?Object.keys(st.toplu):Object.keys(st.sites[k].rows);
+const skuPool=k=>{const own=k==='TOPLU'?Object.keys(st.toplu):Object.keys(st.sites[k].rows),seen=new Set(own.map(base));return own.concat(Object.keys(st.prod).concat((st.urun||[]).map(u=>u.kod)).filter(c=>c&&!seen.has(c)&&seen.add(c)))};
+const adOf=s=>st.prod[base(s)]?.ad||(st.urun||[]).find(u=>u.kod===base(s))?.ad||'';
 function vOffer(){const o=ui.offer,k=o.site,pro=o.tur==='pro';const T=docTotals(o);
- const q=(o.q||'').toLocaleLowerCase('tr');const res=q?skuPool(k).filter(s=>!o.lines.some(l=>l.kod===s)&&(s.toLocaleLowerCase('tr').includes(q)||(st.prod[base(s)]?.ad||'').toLocaleLowerCase('tr').includes(q))).slice(0,8):[];
+ const q=(o.q||'').toLocaleLowerCase('tr');const res=q?skuPool(k).filter(s=>!o.lines.some(l=>l.kod===s)&&(s.toLocaleLowerCase('tr').includes(q)||adOf(s).toLocaleLowerCase('tr').includes(q))).sort((a,b)=>(b.toLocaleLowerCase('tr').startsWith(q)-a.toLocaleLowerCase('tr').startsWith(q))).slice(0,12):[];
  const A=o.alici;const fld=(id,lab,v,cls='')=>`<label class="${cls}">${lab}<input class="box wide" data-of="${id}" value="${esc(v??'')}"></label>`;
  const custs=Object.keys(st.musteri||{});
  return `<div class="modal"><div class="card" style="max-width:900px"><div class="bar"><span class="seg"><button class="${!pro?'on':''}" data-otur="tek">Fiyat Teklifi</button><button class="${pro?'on':''}" data-otur="pro">Proforma</button></span>
@@ -1124,7 +1125,7 @@ function vOffer(){const o=ui.offer,k=o.site,pro=o.tur==='pro';const T=docTotals(
    ${k==='TOPLU'&&custs.length?`<label>Kayıtlı<select class="box wide" data-ocust="1"><option value="">—</option>${custs.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>`:''}</div>
   <div class="osec">${pro?'Fatura':'Teklif'}</div><div class="ofg">${fld('date',pro?'Fatura Tarihi':'Teklif Tarihi',trD(o.date))}${pro?'':fld('gecerli','Geçerlilik Tarihi',trD(o.gecerli))}${fld('termin','Termin',o.termin)}${fld('no',pro?'Fatura No':'Teklif No',o.no)}</div>
   <div class="osec">Ürünler</div>
-  <div class="osearch"><input class="box wide" id="oq" placeholder="Ürün ara" value="${esc(o.q||'')}" autocomplete="off">${res.length?`<div class="ores">${res.map(s=>`<div data-oadd="${esc(s)}"><input type="checkbox"> <b>${esc(base(s))}</b> <span>${esc(st.prod[base(s)]?.ad||'')}</span><i>${f0(priceOf(k,s))}</i></div>`).join('')}</div>`:''}</div>
+  <div class="osearch"><input class="box wide" id="oq" placeholder="Ürün ara" value="${esc(o.q||'')}" autocomplete="off">${res.length?`<div class="ores">${res.map(s=>`<div data-oadd="${esc(s)}"><input type="checkbox"> <b>${esc(base(s))}</b> <span>${esc(adOf(s))}</span><i>${priceOf(k,s)?f0(priceOf(k,s)):''}</i></div>`).join('')}</div>`:''}</div>
   ${o.lines.length?`<div class="scroll"><table class="h3"><tr><th></th><th class="l">Ürün Kodu</th><th class="l">Mal / Hizmet</th><th>Miktar</th><th>Br Fiyat (KDV Dahil)</th><th>Tutar</th></tr>
    ${T.L.map((l,i)=>`<tr><td><input type="checkbox" checked data-odel="${i}"></td><td class="sku">${esc(base(l.kod))}</td><td class="l"><input class="in w" data-ol="${i}|ad" value="${esc(l.ad)}" style="width:100%"></td><td><input class="in s" data-ol="${i}|adet" value="${l.adet}"></td><td><input class="in" data-ol="${i}|fiyat" value="${nvx(+l.fiyat)}"></td><td>${F2(l.t+l.kdv)}</td></tr>`).join('')}
    <tr class="tot"><td colspan="4"></td><td>İndirim <input class="in" data-of="ind" value="${o.ind||''}" placeholder="0"></td><td>${F2(T.top)}</td></tr></table></div>`:''}
@@ -1159,7 +1160,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-fopen],[da
  else if(d.firma){ui.firma=1;render()}else if(d.ffclose){ui.firma=0;render()}
  else if(d.offer){newOffer(d.offer,d.tur);ui.files=null;render()}
  else if(d.otur){const o=ui.offer;o.tur=d.otur;o.no=nextNo(d.otur);render()}
- else if(d.oadd){const o=ui.offer,s=d.oadd;o.lines.push({kod:s,ad:st.prod[base(s)]?.ad||'',adet:1,fiyat:priceOf(o.site,s)});render();const q=document.getElementById('oq');q&&q.focus()}
+ else if(d.oadd){const o=ui.offer,s=d.oadd;o.lines.push({kod:s,ad:adOf(s),adet:1,fiyat:priceOf(o.site,s)||''});render();const q=document.getElementById('oq');q&&q.focus()}
  else if(d.oclose){ui.offer=null;render()}
  else if(d.oprev){showDoc(docHTML(ui.offer))}
  else if(d.osave){const o=ui.offer;if(!o.lines.length)return;const html=docHTML(o);const id=Date.now().toString(36);
