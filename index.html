@@ -3985,7 +3985,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '07.12.2026·1';
+const APP_VERSION = '09.12.2026·1';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4993,6 +4993,14 @@ async function showGoogleRestore() {
 
 /* internetsiz açılış ve uygulama olarak kurulabilme (yalnızca internet adresinde) */
 if (ON_WEB && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('[zk] sw', e));
+/* bilgisayardaki kopyadan açıldıktan sonra internette yeni sürüm bulunursa: şifre ekranındaysa sayfa kendini yeniler, içerideysen haber verir */
+if (ON_WEB && 'serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if (!e.data || e.data.t !== 'zk-yeni' || e.data.f !== 'index') return;
+  let n = 0; try { const v = JSON.parse(sessionStorage.getItem('zk-yenile') || '{}'); if (Date.now() - (v.t || 0) < 60000) n = v.n || 0; } catch {}
+  if (n >= 1) return;   // aynı dakikada ikinci kez yenileme yok
+  const go = () => { try { sessionStorage.setItem('zk-yenile', JSON.stringify({ t: Date.now(), n: n + 1 })); } catch {} location.reload(); };
+  if (!unlocked) go(); else status('Ajandanın yeni sürümü hazır.', { label: 'Yenile', fn: go }, false, '', true);
+});
 /* internet geri gelince bekleyenler gönderilir */
 window.addEventListener('online', () => { if (gHasToken()) gTick(); else syncBadge(); });
 /* ===== Başlangıç ===== */
