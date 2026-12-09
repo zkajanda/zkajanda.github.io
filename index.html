@@ -3985,7 +3985,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '04.12.2026·2';
+const APP_VERSION = '07.12.2026·1';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4175,7 +4175,7 @@ document.addEventListener('click', e => {
 
 /* Kısayollar ve hareketsizlik */
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && 'ljLJ'.includes(e.key) && e.key.length === 1) { e.preventDefault(); lockApp(); }
+  if ((e.ctrlKey || e.metaKey) && 'jJ'.includes(e.key) && e.key.length === 1) { e.preventDefault(); lockApp(); }
 });
 ['mousemove', 'keydown', 'mousedown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true }));
 /* Hesap penceresinde çalışırken de hareket sayılır (Hesap kendi içinden haber verir) */
