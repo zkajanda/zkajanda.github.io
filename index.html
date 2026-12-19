@@ -3985,7 +3985,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '09.12.2026·1';
+const APP_VERSION = '16.12.2026·1';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4318,16 +4318,44 @@ async function makeBackup() {
     if (!raw || !bk) { const sec = await askLockSecrets(); if (!sec) return null; ({ raw, bk } = await bCreate(sec.pass, sec.rec)); }
     lock = { raw, bk };
   }
+  const { blob, n } = await backupBlob(lock);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ajanda-yedek-${fmtDot(todayKey())}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  S.settings.lastBackup = Date.now(); save();
+  return n;
+}
+/* yedek dosyasının içeriği (kilitliyse şifreli) */
+async function backupBlob(lock) {
   const files = {};
   for (const id of usedFileIds()) { const r = await DB.getFile(id); if (r) files[id] = { name: r.name, type: r.type, data: await blobToDataURL(r.blob) }; }
   const pack = { app: 'zk-ajanda', v: 1, at: new Date().toISOString(), state: S, auth: AUTH, files, hesap: await hesapPack() };
   let out = pack;
   if (lock) { const box = await seal(await dekKey(lock.raw), te.encode(JSON.stringify(pack))); out = { app: 'zk-ajanda', v: 2, locked: true, at: pack.at, salt: lock.bk.salt, wrapP: lock.bk.wrapP, wrapR: lock.bk.wrapR, iv: box.iv, ct: box.ct }; }
-  const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ajanda-yedek-${fmtDot(todayKey())}.json`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  S.settings.lastBackup = Date.now(); save();
-  return Object.keys(files).length;
+  return { blob: new Blob([JSON.stringify(out)], { type: 'application/json' }), n: Object.keys(files).length };
+}
+/* Haftalık yedek: Google'a bağlıyken haftada bir, kilitli yedek ajandanın KENDİ Gmail adresine gider (şirket hesabına asla).
+   Kilit anahtarı bu bilgisayarda yoksa hiç gönderilmez: şifresiz yedek e-postaya çıkmaz. */
+const WEEK = 7 * 864e5;
+async function gMailBackup(force = false) {
+  if (!ON_WEB || !G.meta || !G.meta.connected || !gHasToken() || !G.account) return false;
+  if (!force && Date.now() - (S.settings.lastMailBackup || 0) < WEEK) return false;
+  if (!CAN_LOCK) return false;
+  const raw = await bLocalRaw(), bk = await DB.get('bkey'); if (!raw || !bk) return false;
+  try {
+    const { blob } = await backupBlob({ raw, bk });
+    const u8 = new Uint8Array(await blob.arrayBuffer());
+    if (u8.length > 24e6) { S.settings.lastMailBackup = Date.now(); save(); status(`Haftalık yedek e-postaya sığmadı (${Math.round(u8.length / 1e6)} MB). Google eşitlemesi sürüyor.`); return false; }
+    const day = fmtDot(todayKey()), name = `ajanda-yedek-${day}.json`, B = 'zb' + Math.random().toString(36).slice(2, 12);
+    const msg = [`To: ${G.account}`, `Subject: ${mimeWord('Ajanda haftalık yedek · ' + day)}`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${B}"`, '',
+      `--${B}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64lines(te.encode(`Ajandanın kilitli haftalık yedeği (${day}).\nAçmak için: Ajanda → Sandık → Yedekten yükle, şifre ya da kurtarma kodu.`)),
+      `--${B}`, `Content-Type: application/json; name="${name}"`, `Content-Disposition: attachment; filename="${name}"`, 'Content-Transfer-Encoding: base64', '', b64lines(u8), `--${B}--`].join('\r\n');
+    const body = te.encode(msg);
+    if (body.length > 4500000) await gfetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', { method: 'POST', headers: { 'Content-Type': 'message/rfc822' }, body });
+    else await gfetch(`${GMAIL}/messages/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: b64(body).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }) });
+    S.settings.lastMailBackup = Date.now(); save();
+    status('Haftalık yedek e-postana gönderildi.');
+    return true;
+  } catch (e) { console.warn('[zk] haftalık yedek', e); return false; }
 }
 async function restoreBackup(file) {
   let pack;
@@ -4533,8 +4561,46 @@ function stateCount(st) {
 /* --- durumun şifreli paketi --- */
 async function packState(meta) {
   const body = await seal(G.dek, te.encode(JSON.stringify(S)));
-  return { app: 'zk-ajanda', v: 1, at: Date.now(), salt: meta.salt, wrapP: meta.wrapP, wrapR: meta.wrapR, auth: AUTH, box: body };
+  /* Hesap da eşitlenir: kendi verisi (şifreli) ve dosyalarının listesi; dosyaların kendisi ayrı ayrı şifreli gider */
+  let hesap = null; try { const hs = localStorage.getItem(HESAP_LS); if (hs) hesap = await seal(G.dek, te.encode(JSON.stringify({ st: hs, files: await hesapFileIds() }))); } catch (e) { console.warn('[zk] hesap paketi', e); }
+  return { app: 'zk-ajanda', v: 1, at: Date.now(), salt: meta.salt, wrapP: meta.wrapP, wrapR: meta.wrapR, auth: AUTH, box: body, hesap };
 }
+async function hesapFileIds() { try { const d = await hesapDB(); return await new Promise(r => { const t = d.transaction('f').objectStore('f').getAllKeys(); t.onsuccess = () => r(t.result || []); t.onerror = () => r([]); }); } catch (_) { return []; } }
+async function hesapFileGet(id) { try { const d = await hesapDB(); return await new Promise(r => { const t = d.transaction('f').objectStore('f').get(id); t.onsuccess = () => r(t.result || null); t.onerror = () => r(null); }); } catch (_) { return null; } }
+async function hesapFilePut(rec) { const d = await hesapDB(); await new Promise(r => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(rec); t.oncomplete = r; t.onerror = r; }); }
+/* Hesap dosyaları: henüz gönderilmemiş olanlar Google'a */
+async function gPushHesapFiles(meta) {
+  meta.hfiles = meta.hfiles || {};
+  for (const id of await hesapFileIds()) {
+    if (meta.hfiles[id]) continue;
+    const r = await hesapFileGet(id); if (!r || !r.blob) continue;
+    const head = te.encode(JSON.stringify({ type: r.blob.type || '' }) + '\n'), data = new Uint8Array(await r.blob.arrayBuffer());
+    const all = new Uint8Array(head.length + data.length); all.set(head); all.set(data, head.length);
+    meta.hfiles[id] = await drivePut('h-' + id, await sealBin(G.dek, all), 'application/octet-stream');
+    await gMetaSave();
+  }
+}
+/* Google'daki Hesap verisini bu bilgisayara al; Hesap açıksa kendini yeniler */
+async function hesapApplyRemote(pack, meta) {
+  if (!pack || !pack.hesap) return;
+  try {
+    const h = JSON.parse(td.decode(await unseal(G.dek, pack.hesap)));
+    if (h.st && h.st !== localStorage.getItem(HESAP_LS)) {
+      localStorage.setItem(HESAP_LS, h.st);
+      const fr = document.querySelector('#hesapWin iframe'); if (fr) fr.src = 'hesap.html?t=' + Date.now();
+    }
+    const have = new Set(await hesapFileIds()); meta.hfiles = meta.hfiles || {};
+    for (const id of h.files || []) {
+      if (have.has(id)) continue;
+      let did = meta.hfiles[id]; if (!did) { const f = await driveFind('h-' + id); if (!f) continue; did = meta.hfiles[id] = f.id; }
+      const all = await unsealBin(G.dek, await driveGet(did, true)); const nl = all.indexOf(10); const info = JSON.parse(td.decode(all.subarray(0, nl)));
+      await hesapFilePut({ id, blob: new Blob([all.subarray(nl + 1)], { type: info.type || '' }) });
+    }
+    await gMetaSave();
+  } catch (e) { console.warn('[zk] hesap alınamadı', e); }
+}
+/* Hesap kaydettikçe (kendi penceresinde) ajanda da eşitlemeye hazırlanır */
+addEventListener('storage', e => { if (e.key === HESAP_LS) gOnSave(); });
 async function gPush(force = false) {
   const meta = await gMeta();
   if (!ON_WEB || !meta.connected || !G.dek || !gHasToken() || G.busy) return false;
@@ -4546,7 +4612,7 @@ async function gPush(force = false) {
     const pack = await packState(meta);
     meta.fileId = await drivePut(STATE_FILE, JSON.stringify(pack), 'application/json', meta.fileId || null, { at: String(pack.at) });
     meta.at = pack.at; meta.dirty = false; meta.count = cnt; await gMetaSave();
-    await gPushFiles();
+    await gPushFiles(); await gPushHesapFiles(meta);
     syncBadge();
     return true;
   } catch (e) { console.warn('[zk] eşitleme', e); syncBadge(e); return false; }
@@ -4609,6 +4675,7 @@ async function gPull() {
     await DB.set('state', S);
     if (pack.auth) { AUTH = pack.auth; await DB.set('auth', AUTH); }
     meta.fileId = f.id; meta.at = at; meta.count = rc; meta.wrapP = pack.wrapP; meta.wrapR = pack.wrapR; meta.salt = pack.salt; await gMetaSave();
+    await hesapApplyRemote(pack, meta);
     applyTheme(); renderAll(); syncBadge();
   } catch (e) { console.warn('[zk] alma', e); }
 }
@@ -4663,8 +4730,9 @@ async function gRestore(secret, isRec) {
   for (const k of ['symbolDesc', 'settings', 'brush']) S[k] = Object.assign(defaultState()[k], S[k] || {});
   migrateState(); await DB.set('state', S);
   AUTH = pack.auth; await DB.set('auth', AUTH);
-  G.meta = { connected: true, fileId: remote.id, salt: pack.salt, wrapP: pack.wrapP, wrapR: pack.wrapR, at: Number((remote.appProperties || {}).at || pack.at || 0), dirty: false, files: {} };
+  G.meta = { connected: true, fileId: remote.id, salt: pack.salt, wrapP: pack.wrapP, wrapR: pack.wrapR, at: Number((remote.appProperties || {}).at || pack.at || 0), dirty: false, files: {}, hfiles: {} };
   await gMetaSave();
+  await hesapApplyRemote(pack, G.meta);
 }
 
 /* --- Gmail: görevler --- */
@@ -4886,7 +4954,7 @@ async function gTick() {
   const meta = await gMeta(); if (!ON_WEB || !meta.connected || !unlocked) return;
   tidyOldMailTasks(); dedupeTasks();
   if (!G.dek) G.dek = await loadLocalDek();
-  if (gHasToken()) { await gPull(); await gPush(); }
+  if (gHasToken()) { await gPull(); await gPush(); await gMailBackup(); }
   await gCheckMail(); await gSendPendingAcks(); syncBadge();
 }
 /* jeton bitince: kullanıcının bir sonraki tıklamasında sessizce yenilenir (10 dakikada en fazla bir kez dener) */
