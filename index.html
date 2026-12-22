@@ -1217,6 +1217,10 @@ body.has-side #kaset { right: calc(var(--side-w, 400px) + 26px); }
 /* 21.12: pencerede geri (‹) */
 .modal-head .m-back { position: absolute; left: 14px; top: 14px; font: 22px/1 var(--font); color: var(--ink-soft); padding: 2px 8px; }
 .modal-head .m-back[hidden] { display: none; }
+
+/* 22.12: üst tarih kartı da kâğıtla bütün: fotoğraflı temada sayfanın buzlu kâğıdıyla aynı ton */
+body.photo .topbar { background: var(--frost); backdrop-filter: blur(16px) saturate(1.1); -webkit-backdrop-filter: blur(16px) saturate(1.1); }
+body.dim .topbar .search .ic, body.dim .topbar #prevDay, body.dim .topbar #nextDay { color: var(--ink-soft); }
 /* ===== 21.12 ===== */
 /* Temalar: kaldır, ekle, kaldırılanlar */
 .theme-card .th-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(255, 252, 248, .85); color: #8a7a74; display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
@@ -1680,12 +1684,76 @@ const DB = (() => {
     async get(k) { if (!db) { const v = localStorage.getItem('zk:' + k); return v ? JSON.parse(v) : undefined; } return tx('kv', 'readonly', s => s.get(k)); },
     async set(k, v) { if (!db) { localStorage.setItem('zk:' + k, JSON.stringify(v)); return; } return tx('kv', 'readwrite', s => s.put(v, k)); },
     async putFile(id, rec) { if (!db) throw new Error('Dosya deposu yok'); return tx('files', 'readwrite', s => s.put(rec, id)); },
-    async getFile(id) { if (!db) return null; return tx('files', 'readonly', s => s.get(id)); },
+    async getFile(id) { if (!db) return null; return tx('files', 'readonly', s => s.get(id)); }, async fileKeys() { if (!db) return []; return tx('files', 'readonly', s => s.getAllKeys()); },
     async delFile(id) { if (!db) return; return tx('files', 'readwrite', s => s.delete(id)); },
     async clearFiles() { if (!db) return; return tx('files', 'readwrite', s => s.clear()); }
   };
 })();
 
+/* ===== 22.12: bilgisayardaki kayıt şifreli =====
+   Anahtar, Sandık anahtarıyla aynıdır (bkey: şifreyle ve kurtarma koduyla kilitli). Diske yalnız kilitli hali yazılır;
+   açık hali yalnız ajanda açıkken bellekte durur. Ajanda, şifren olmadan diskten okunamaz. */
+let AR = null, AR_RAW = null, AR_PEND = null;
+async function arSetRaw(raw) { AR_RAW = raw || null; AR = raw ? await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']) : null; }
+async function arSealObj(o) { return { zkEnc: 1, ...(await seal(AR, te.encode(JSON.stringify(o)))) }; }
+async function arOpenObj(v) { return JSON.parse(td.decode(await unseal(AR, v))); }
+async function arPackBin(info, blob) { const head = te.encode(JSON.stringify(info) + '\n'), data = new Uint8Array(await blob.arrayBuffer()); const all = new Uint8Array(head.length + data.length); all.set(head); all.set(data, head.length); return sealBin(AR, all); }
+async function arOpenBin(box) { const all = await unsealBin(AR, box); const nl = all.indexOf(10); const info = JSON.parse(td.decode(all.subarray(0, nl))); return { ...info, blob: new Blob([all.subarray(nl + 1)], { type: info.type || '' }) }; }
+{ const _put = DB.putFile, _get = DB.getFile; DB.rawFile = _get;
+  DB.putFile = async (id, rec) => { if (AR && rec && rec.blob && !rec.zkEnc) { const { blob, ...info } = rec; return _put(id, { zkEnc: 1, box: await arPackBin(info, blob) }); } return _put(id, rec); };
+  DB.getFile = async id => { const r = await _get(id); if (!r || !r.zkEnc) return r; if (!AR) return null; try { return await arOpenBin(r.box); } catch (_) { return null; } }; }
+/* durum: açık anahtar varsa kilitli yazılır; ajanda henüz açılmadıysa (kilitli kayıt bekliyor) hiç yazılmaz */
+async function stateWrite() {
+  if (AR_PEND) return;
+  try { await DB.set('look', { theme: S.settings.theme, see: S.settings.see }); } catch (_) { }
+  return DB.set('state', AR ? await arSealObj(S) : S);
+}
+/* giriş: anahtar açılır, kilitli kayıt çözülür; eski açık kayıtlar bir kereliğine kilitlenir */
+async function arLogin(secret, pass) {
+  if (!CAN_LOCK) return true;
+  const bk = await DB.get('bkey'); const raw = bk ? await bOpen(bk, secret) : null;
+  if (!raw) return AR_PEND ? false : true;
+  await arSetRaw(raw);
+  if (pass && bk) { try { bk.wrapP = await seal(await kekOf(pass, bk.salt), raw); await DB.set('bkey', bk); } catch (_) { } }
+  if (AR_PEND) { const st = await arOpenObj(AR_PEND); AR_PEND = null; S = Object.assign(defaultState(), st); for (const k of ['symbolDesc', 'settings', 'brush']) S[k] = Object.assign(defaultState()[k], S[k] || {}); migrateState(); }
+  await hstLoad(); await arMigrate(); applyTheme();
+  return true;
+}
+async function arMigrate() {
+  if (!AR) return;
+  await stateWrite();
+  for (const id of await DB.fileKeys()) { const r = await DB.rawFile(id); if (r && !r.zkEnc && r.blob) await DB.putFile(id, r); }
+  const lk = await DB.get('glocal'); if (lk && !lk.zkEnc && lk.key && lk.box) { try { const raw = await unseal(lk.key, lk.box); await DB.set('glocal', { zkEnc: 1, box: await seal(AR, raw) }); } catch (_) { } }
+  await DB.set('blocal', null);
+  try { localStorage.removeItem('vergiV195'); localStorage.removeItem('vergiPin'); } catch (_) { }
+  await hstMigrate();
+}
+/* kayıt kilitli ama şifre anahtarı açmadı (şifre başka cihazda değişmiş olabilir): kurtarma koduyla aç */
+async function arEnsureKey(pw) {
+  if (!CAN_LOCK || AR) return;
+  const sec = await new Promise(r => confirmBox({ text: 'Ajandanın bu bilgisayardaki kaydı da kilitlenecek; şifren olmadan diskten okunamayacak.<br><br>Bunun için bir kereliğine şifreni ve kurtarma kodunu iste.', buttons: [{ label: 'Sonra', fn: () => r(null) }, { label: 'Kilitle', primary: true, fn: () => askLockSecrets().then(r) }] }));
+  if (!sec) return;
+  await bCreate(sec.pass, sec.rec); await hstLoad(); await arMigrate(); status('Bu bilgisayardaki kayıt kilitlendi.');
+}
+function showArRec(pass) {
+  const g = gate(`<h2>${esc(AUTH.user)}</h2><p>Kayıtların bu şifreyle açılmadı. Bir kereliğine kurtarma kodunu yaz.</p><form>${pwField('rc', 'Kurtarma kodu')}<div class="err"></div><button class="btn">Aç</button></form><button class="link" data-back>Geri dön</button>`);
+  $('[data-back]', g).onclick = () => showLogin();
+  $('form', g).onsubmit = async e => { e.preventDefault(); if (await arLogin($('.rc', g).value, pass)) enterApp(); else { $('.err', g).textContent = 'Kurtarma kodu doğru değil.'; $('.rc', g).select(); } };
+}
+/* Hesap'ın verisi de kilitli durur: Hesap kendi penceresinden ZK_STORE ile okur/yazar */
+const HST = { map: new Map(), t: 0 };
+async function hstLoad() { if (!AR) return; const v = await DB.get('hesapEnc'); if (v && v.zkEnc) { try { HST.map = new Map(Object.entries(await arOpenObj(v))); } catch (_) { } } }
+function hstPersist() { clearTimeout(HST.t); HST.t = setTimeout(async () => { if (AR) await DB.set('hesapEnc', await arSealObj(Object.fromEntries(HST.map))); }, 300); }
+function hstGet(k) { if (AR) return HST.map.has(k) ? HST.map.get(k) : null; try { return localStorage.getItem(k); } catch (_) { return null; } }
+function hstSet(k, v) { if (AR) { HST.map.set(k, String(v)); hstPersist(); return; } localStorage.setItem(k, v); }
+function hstDel(k) { if (AR) { HST.map.delete(k); hstPersist(); return; } localStorage.removeItem(k); }
+async function hstMigrate() {
+  if (!AR) return; let n = 0;
+  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k === 'zk-hesap' || k.startsWith('zk-hesap:') || k.startsWith('zk-hesap-onizleme'))) { if (!HST.map.has(k)) HST.map.set(k, localStorage.getItem(k)); localStorage.removeItem(k); n++; } }
+  if (n) await DB.set('hesapEnc', await arSealObj(Object.fromEntries(HST.map)));
+  for (const id of await hesapFileIds()) { const r = await hesapRawGet(id); if (r && !r.zkEnc && r.blob) await hesapFilePut(r); }
+}
+window.ZK_STORE = { get: k => hstGet(k), set: (k, v) => { hstSet(k, v); if (k === HESAP_LS) gOnSave(); }, del: k => hstDel(k), fput: o => hesapFilePut(o), fget: id => hesapFileGet(id), fdel: id => hesapFileDel(id) };
 /* ===== Şifreleme yardımcıları ===== */
 async function hashSecret(secret, salt) {
   const enc = new TextEncoder();
@@ -1836,7 +1904,7 @@ let S = defaultState();
 const UI = { day: todayKey(), view: 'daily', calMonth: null, glowId: null, today: todayKey() };
 
 let saveTimer = null;
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { DB.set('state', S); if (typeof gOnSave === 'function') gOnSave(); }, 250); }
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; stateWrite(); if (typeof gOnSave === 'function') gOnSave(); }, 250); }
 
 /* ---- Gün ve kategori erişimi ---- */
 function dayRec(k, create = false) {
@@ -4166,7 +4234,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '22.12.2026·1';
+const APP_VERSION = '22.12.2026·3';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4245,7 +4313,8 @@ function showLogin(msg = '') {
     <button class="link" data-forgot>Şifremi unuttum</button>`);
   $('form', g).onsubmit = async e => {
     e.preventDefault();
-    if (await hashSecret($('.p', g).value, AUTH.salt) === AUTH.passHash) enterApp();
+    const pw = $('.p', g).value;
+    if (await hashSecret(pw, AUTH.salt) === AUTH.passHash) { if (await arLogin(pw)) { enterApp(); arEnsureKey(pw); } else showArRec(pw); }
     else { $('.err', g).textContent = 'Şifre yanlış.'; $('.p', g).select(); }
   };
   $('[data-forgot]', g).onclick = showForgot;
@@ -4275,6 +4344,7 @@ function showForgot() {
     if (await hashSecret('rec:' + code, AUTH.salt) !== AUTH.recHash) return err.textContent = 'Kurtarma kodu doğru değil.';
     const p1 = $('.p1', g).value; if (p1.length < 6) return err.textContent = 'Şifre en az 6 karakter olmalı.';
     if (p1 !== $('.p2', g).value) return err.textContent = 'Şifreler aynı değil.';
+    if (!(await arLogin($('.code', g).value, p1))) return err.textContent = 'Kayıtlar bu kurtarma koduyla açılamadı.';
     AUTH.passHash = await hashSecret(p1, AUTH.salt); await DB.set('auth', AUTH);
     if (typeof gRewrap === 'function') gRewrap({ pass: p1 });
     bRewrap({ pass: p1 });
@@ -4392,8 +4462,8 @@ function usedFileIds() {
 /* Sandık kilidi: yedek, rastgele bir anahtarla şifrelenir. Anahtar şifreyle ve kurtarma koduyla ayrı ayrı kilitli (bkey);
    bu cihazda dışarı verilemeyen yerel anahtarla saklanır (blocal). Yedek dosyası şifre ya da kurtarma kodu olmadan okunamaz. */
 const CAN_LOCK = !!(window.crypto && crypto.subtle);
-async function bLocalRaw() { const lk = await DB.get('blocal'); if (!lk || !lk.key || !lk.box) return null; try { return await unseal(lk.key, lk.box); } catch { return null; } }
-async function bStoreLocal(raw) { const lk = { key: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) }; lk.box = await seal(lk.key, raw); await DB.set('blocal', lk); }
+async function bLocalRaw() { if (AR_RAW) return AR_RAW; const lk = await DB.get('blocal'); if (!lk || !lk.key || !lk.box) return null; try { return await unseal(lk.key, lk.box); } catch { return null; } }
+async function bStoreLocal(raw) { await arSetRaw(raw); return; const lk = { key: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) }; lk.box = await seal(lk.key, raw); await DB.set('blocal', lk); }
 async function bCreate(pass, rec) { const raw = rnd(32), salt = b64(rnd(16)); const bk = { salt, wrapP: await seal(await kekOf(pass, salt), raw), wrapR: await seal(await kekOf('rec:' + normRec(rec), salt), raw) }; await DB.set('bkey', bk); await bStoreLocal(raw); return { raw, bk }; }
 async function bRewrap({ pass, rec }) { if (!CAN_LOCK) return; const bk = await DB.get('bkey'), raw = await bLocalRaw(); if (!bk || !raw) return; if (pass) bk.wrapP = await seal(await kekOf(pass, bk.salt), raw); if (rec) bk.wrapR = await seal(await kekOf('rec:' + normRec(rec), bk.salt), raw); await DB.set('bkey', bk); }
 async function bOpen(bk, secret) { try { return await unseal(await kekOf(secret, bk.salt), bk.wrapP); } catch { } try { return await unseal(await kekOf('rec:' + normRec(secret), bk.salt), bk.wrapR); } catch { } return null; }
@@ -4427,16 +4497,15 @@ function askOpenSecret() {
 const HESAP_LS = 'zk-hesap';
 function hesapDB() { return new Promise((ok, no) => { const q = indexedDB.open('zk-hesap-files', 1); q.onupgradeneeded = () => q.result.createObjectStore('f', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); }
 async function hesapPack() {
-  const st = localStorage.getItem(HESAP_LS); const files = [];
-  try { const d = await hesapDB(); const all = await new Promise(r => { const t = d.transaction('f').objectStore('f').getAll(); t.onsuccess = () => r(t.result || []); t.onerror = () => r([]); });
-    for (const x of all) if (x && x.blob) files.push({ id: x.id, type: x.blob.type, data: await blobToDataURL(x.blob) }); } catch (_) {}
+  const st = hstGet(HESAP_LS); const files = [];
+  try { for (const id of await hesapFileIds()) { const x = await hesapFileGet(id); if (x && x.blob) files.push({ id, type: x.blob.type, data: await blobToDataURL(x.blob) }); } } catch (_) {}
   return st || files.length ? { st, files } : null;
 }
 async function hesapRestore(h) {
   if (!h) return;   // eski yedekte Hesap yoksa bu bilgisayardaki Hesap olduğu gibi kalır
-  if (h.st) localStorage.setItem(HESAP_LS, h.st);
-  try { const d = await hesapDB(); await new Promise(r => { const t = d.transaction('f', 'readwrite'); const os = t.objectStore('f'); os.clear(); t.oncomplete = r; t.onerror = r; });
-    for (const x of h.files || []) { const blob = await dataURLToBlob(x.data); await new Promise(r => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put({ id: x.id, blob }); t.oncomplete = r; t.onerror = r; }); } } catch (_) {}
+  if (h.st) hstSet(HESAP_LS, h.st);
+  try { for (const id of await hesapFileIds()) await hesapFileDel(id);
+    for (const x of h.files || []) { const blob = await dataURLToBlob(x.data); await hesapFilePut({ id: x.id, blob }); } } catch (_) {}
 }
 async function makeHesapBackup() {
   const h = await hesapPack(); if (!h) { toast('Hesap boş, yedeklenecek bir şey yok.'); return false; }
@@ -4480,7 +4549,7 @@ function importHesapMaliyet(pack) {
       text: `Şu an en yeni maliyet listesindeki <b>boş hücreler</b>${pack.hafta || pack.haftaCopy ? ' ve boş <b>haftalık indirim</b> fiyatları' : ''} doldurulsun mu?<br><br>${pack.haftaCopy ? 'Haftalık indirime sabit fiyat ve komisyon bir kez kopyalanır; maliyet, kargo ve reklam hesaptan gelmeye devam eder. ' : ''}Dolu hücrelere, sıralamaya ve diğer bilgilere dokunulmaz.`,
       buttons: [{ label: 'Vazgeç' }, { label: 'Doldur', fn: () => {
         closeHesap();
-        let st = {}; try { st = JSON.parse(localStorage.getItem(HESAP_LS) || '{}') || {}; } catch (_) { st = {}; }
+        let st = {}; try { st = JSON.parse(hstGet(HESAP_LS) || '{}') || {}; } catch (_) { st = {}; }
         st.mal = st.mal || {}; let f = 0, a = 0;
         for (const [c, v] of Object.entries(pack.mal)) {
           if (!st.mal[c]) { st.mal[c] = v.slice(); a++; continue; }
@@ -4491,7 +4560,7 @@ function importHesapMaliyet(pack) {
           for (const [sku, v] of Object.entries(rows)) if (site.rows && site.rows[sku] && !(site.hafta[sku] && site.hafta[sku][0] != null)) { site.hafta[sku] = v.slice(); hw++; } }
         if (pack.haftaCopy) for (const site of Object.values(st.sites || {})) { site.hafta = site.hafta || {};   // haftalığı boş kalan her ürüne sabit fiyat ve komisyonu yaz
           for (const [sku, r] of Object.entries(site.rows || {})) if (r && r[0] != null && r[0] !== '' && +r[0] > 0 && !(site.hafta[sku] && site.hafta[sku][0] != null)) { site.hafta[sku] = [r[0], r[1]]; hw++; } }
-        try { localStorage.setItem(HESAP_LS, JSON.stringify(st)); toast(`Tamamlandı · ${f} maliyet hücresi${a ? ' · ' + a + ' yeni kod' : ''}${hw ? ' · ' + hw + ' haftalık fiyat' : ''}`); } catch (_) { toast('Kaydedilemedi.'); }
+        try { hstSet(HESAP_LS, JSON.stringify(st)); toast(`Tamamlandı · ${f} maliyet hücresi${a ? ' · ' + a + ' yeni kod' : ''}${hw ? ' · ' + hw + ' haftalık fiyat' : ''}`); } catch (_) { toast('Kaydedilemedi.'); }
       } }]
     });
     return;
@@ -4501,11 +4570,11 @@ function importHesapMaliyet(pack) {
     text: `Hesap'taki <b>bütün maliyet listeleri silinip</b> yerine <b>${esc(ad)}</b>${from ? ` (${esc(fmtDot(from))}'den geçerli)` : ''} konsun mu?<br><br>${n} ürün kodu. Ürünler, siteler, kargo ve satışlar değişmez.`,
     buttons: [{ label: 'Vazgeç' }, { label: 'Maliyeti yükle', danger: true, fn: () => {
       closeHesap();
-      let st = {}; try { st = JSON.parse(localStorage.getItem(HESAP_LS) || '{}') || {}; } catch (_) { st = {}; }
+      let st = {}; try { st = JSON.parse(hstGet(HESAP_LS) || '{}') || {}; } catch (_) { st = {}; }
       st.mal = pack.mal; st.malAd = ad; st.malFrom = from; st.malHist = []; st.malOpen = {}; st.malId = Math.random().toString(36).slice(2, 9); st.mal9 = true;
       delete st.malPinCur;
       if (st.hl) for (const k of Object.keys(st.hl)) if (/^(ml|mal|mh)\|/.test(k)) delete st.hl[k];
-      try { localStorage.setItem(HESAP_LS, JSON.stringify(st)); toast(`Maliyet yüklendi · ${ad}`); } catch (_) { toast('Maliyet yüklenemedi.'); }
+      try { hstSet(HESAP_LS, JSON.stringify(st)); toast(`Maliyet yüklendi · ${ad}`); } catch (_) { toast('Maliyet yüklenemedi.'); }
     } }]
   });
 }
@@ -4573,16 +4642,17 @@ async function restoreBackup(file) {
   confirmBox({
     text: `${esc(when)} tarihli yedek yüklensin mi?<br><br>Bu bilgisayardaki ajanda, yedekteki haliyle <b>tamamen değiştirilir</b>. Giriş için yedekteki şifre ve PIN geçerli olur.`,
     buttons: [{ label: 'Vazgeç' }, { label: 'Yedeği yükle', danger: true, fn: async () => {
+      if (CAN_LOCK) { if (lockKey) { await DB.set('bkey', lockKey.bk); await bStoreLocal(lockKey.raw); } else { await bForget(); await arSetRaw(null); } }
+      AR_PEND = null; HST.map = new Map();
       await DB.clearFiles();
       for (const [id, f] of Object.entries(pack.files || {})) await DB.putFile(id, { name: f.name, type: f.type, blob: await dataURLToBlob(f.data) });
       S = Object.assign(defaultState(), pack.state);
       for (const k of ['symbolDesc', 'settings', 'brush']) S[k] = Object.assign(defaultState()[k], S[k] || {});
       migrateState();
-      await DB.set('state', S);
+      await stateWrite();
       await hesapRestore(pack.hesap);
       if (pack.auth) { AUTH = pack.auth; await DB.set('auth', AUTH); }
-      if (CAN_LOCK) { if (lockKey) { await DB.set('bkey', lockKey.bk); await bStoreLocal(lockKey.raw); } else await bForget(); }
-      if (typeof gMeta === 'function' && ON_WEB) { const gm = await gMeta(); if (gm.connected) { gm.dirty = true; gm.count = 0; await gMetaSave(); } }
+      if (typeof gMeta === 'function' && ON_WEB) { const gm = await gMeta(); if (gm.connected) { gm.dirty = true; gm.count = 0; gm.forcePush = true; await gMetaSave(); } }
       attUrls.clear(); applyTheme(); closeAllPanels();
       showLogin('Yedek yüklendi. Yedekteki şifrenle giriş yap.');
     } }]
@@ -4639,12 +4709,12 @@ async function unsealBin(key, u8) { return new Uint8Array(await crypto.subtle.de
 async function gMeta() { if (!G.meta) G.meta = (await DB.get('gsync')) || { connected: false, files: {} }; return G.meta; }
 async function gMetaSave() { await DB.set('gsync', G.meta); }
 /* bu cihazda anahtar: dışarı verilemeyen yerel anahtarla kilitli */
-async function storeLocalDek(raw) {
+async function storeLocalDek(raw) { if (AR) { await DB.set('glocal', { zkEnc: 1, box: await seal(AR, raw) }); return; }
   let lk = await DB.get('glocal');
   if (!lk || !lk.key) { lk = { key: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) }; }
   lk.box = await seal(lk.key, raw); await DB.set('glocal', lk);
 }
-async function loadLocalDek() {
+async function loadLocalDek() { { const z = await DB.get('glocal'); if (z && z.zkEnc) { if (!AR) return null; try { return await dekKey(await unseal(AR, z.box)); } catch { return null; } } }
   const lk = await DB.get('glocal'); if (!lk || !lk.key || !lk.box) return null;
   try { return await dekKey(await unseal(lk.key, lk.box)); } catch { return null; }
 }
@@ -4760,12 +4830,14 @@ function stateCount(st) {
 async function packState(meta) {
   const body = await seal(G.dek, te.encode(JSON.stringify(S)));
   /* Hesap da eşitlenir: kendi verisi (şifreli) ve dosyalarının listesi; dosyaların kendisi ayrı ayrı şifreli gider */
-  let hesap = null; try { const hs = localStorage.getItem(HESAP_LS); if (hs) hesap = await seal(G.dek, te.encode(JSON.stringify({ st: hs, files: await hesapFileIds() }))); } catch (e) { console.warn('[zk] hesap paketi', e); }
+  let hesap = null; try { const hs = hstGet(HESAP_LS); if (hs) hesap = await seal(G.dek, te.encode(JSON.stringify({ st: hs, files: await hesapFileIds() }))); } catch (e) { console.warn('[zk] hesap paketi', e); }
   return { app: 'zk-ajanda', v: 1, at: Date.now(), salt: meta.salt, wrapP: meta.wrapP, wrapR: meta.wrapR, auth: AUTH, box: body, hesap };
 }
 async function hesapFileIds() { try { const d = await hesapDB(); return await new Promise(r => { const t = d.transaction('f').objectStore('f').getAllKeys(); t.onsuccess = () => r(t.result || []); t.onerror = () => r([]); }); } catch (_) { return []; } }
-async function hesapFileGet(id) { try { const d = await hesapDB(); return await new Promise(r => { const t = d.transaction('f').objectStore('f').get(id); t.onsuccess = () => r(t.result || null); t.onerror = () => r(null); }); } catch (_) { return null; } }
-async function hesapFilePut(rec) { const d = await hesapDB(); await new Promise(r => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(rec); t.oncomplete = r; t.onerror = r; }); }
+async function hesapRawGet(id) { try { const d = await hesapDB(); return await new Promise(r => { const t = d.transaction('f').objectStore('f').get(id); t.onsuccess = () => r(t.result || null); t.onerror = () => r(null); }); } catch (_) { return null; } }
+async function hesapFileDel(id) { try { const d = await hesapDB(); await new Promise(r => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').delete(id); t.oncomplete = r; t.onerror = r; }); } catch (_) { } }
+async function hesapFileGet(id) { { const r = await hesapRawGet(id); if (r && r.zkEnc) { if (!AR) return null; try { const o = await arOpenBin(r.box); return { ...o, id }; } catch (_) { return null; } } } try { const d = await hesapDB(); return await new Promise(r => { const t = d.transaction('f').objectStore('f').get(id); t.onsuccess = () => r(t.result || null); t.onerror = () => r(null); }); } catch (_) { return null; } }
+async function hesapFilePut(rec) { if (AR && rec && rec.blob && !rec.zkEnc) { const { blob, id, ...info } = rec; rec = { id, zkEnc: 1, box: await arPackBin(info, blob) }; } const d = await hesapDB(); await new Promise(r => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(rec); t.oncomplete = r; t.onerror = r; }); }
 /* Hesap dosyaları: henüz gönderilmemiş olanlar Google'a */
 async function gPushHesapFiles(meta) {
   meta.hfiles = meta.hfiles || {};
@@ -4783,8 +4855,8 @@ async function hesapApplyRemote(pack, meta) {
   if (!pack || !pack.hesap) return;
   try {
     const h = JSON.parse(td.decode(await unseal(G.dek, pack.hesap)));
-    if (h.st && h.st !== localStorage.getItem(HESAP_LS)) {
-      localStorage.setItem(HESAP_LS, h.st);
+    if (h.st && h.st !== hstGet(HESAP_LS)) {
+      hstSet(HESAP_LS, h.st);
       const fr = document.querySelector('#hesapWin iframe'); if (fr) fr.src = 'hesap.html?t=' + Date.now();
     }
     const have = new Set(await hesapFileIds()); meta.hfiles = meta.hfiles || {};
@@ -4803,13 +4875,16 @@ async function gPush(force = false) {
   const meta = await gMeta();
   if (!ON_WEB || !meta.connected || !G.dek || !gHasToken() || G.busy) return false;
   if (!meta.dirty && !force) return true;
+  if (!force && !meta.forcePush) { // 22.12: Google'da bu bilgisayarın görmediği daha yeni bir kayıt varsa üstüne yazma, sor
+    try { const f = await driveFind(STATE_FILE); const at = f ? Number((f.appProperties || {}).at || 0) : 0; if (at > (meta.at || 0)) { gAskOld(meta, at); return false; } } catch (_) { return false; }
+  }
   const cnt = stateCount(S);
   if (!force && cnt === 0 && (meta.count || 0) > 3) { console.warn('[zk] boş defter gönderilmedi'); return false; }
   G.busy = true;
   try {
     const pack = await packState(meta);
     meta.fileId = await drivePut(STATE_FILE, JSON.stringify(pack), 'application/json', meta.fileId || null, { at: String(pack.at) });
-    meta.at = pack.at; meta.dirty = false; meta.count = cnt; await gMetaSave();
+    meta.at = pack.at; meta.dirty = false; meta.count = cnt; delete meta.forcePush; await gMetaSave();
     await gPushFiles(); await gPushHesapFiles(meta);
     syncBadge();
     return true;
@@ -4846,6 +4921,15 @@ async function gFetchFile(id) {
   } catch (e) { console.warn('[zk] belge indirilemedi', e); return null; }
 }
 /* uzaktaki daha yeniyse ve burada gönderilmemiş değişiklik yoksa al */
+/* 22.12: eski kopya koruması. Bu bilgisayar Google ile en son X'te eşitlendi, Google'da ondan sonra yazılmış bir kayıt var:
+   bu bilgisayarda da değişiklik varsa hangisinin kalacağını kullanıcı seçer; seçmeden hiçbir şey gönderilmez. */
+function gAskOld(meta, at) {
+  if (G.askedOld && Date.now() - G.askedOld < 120000) return; G.askedOld = Date.now(); // kapatılırsa 2 dk sonra yeniden sorulur
+  const f = t => t ? new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'hiç';
+  confirmBox({ text: `Google'da daha yeni bir ajanda var (<b>${f(at)}</b>).<br>Bu bilgisayar Google ile en son <b>${f(meta.at)}</b> tarihinde eşitlenmiş.<br><br>Hangisi kalsın? Emin değilsen <b>Google'daki</b>ni seç.`, buttons: [
+    { label: 'Bu bilgisayardaki', fn: () => confirmBox({ text: 'Google\'daki daha yeni ajanda, bu bilgisayardakiyle <b>değiştirilecek</b>. Emin misin?', buttons: [{ label: 'Vazgeç', fn: () => { G.askedOld = 0; } }, { label: 'Evet, bu bilgisayardaki', danger: true, fn: async () => { G.askedOld = 0; meta.dirty = true; await gMetaSave(); await gPush(true); status('Bu bilgisayardaki ajanda Google\'a kaydedildi.'); } }] }) },
+    { label: "Google'daki", primary: true, fn: async () => { G.askedOld = 0; meta.dirty = false; meta.at = 0; await gMetaSave(); await gPull(); status("Google'daki ajanda bu bilgisayara alındı."); } }] });
+}
 async function gPull() {
   const meta = await gMeta();
   if (!ON_WEB || !meta.connected || !G.dek || !gHasToken() || G.busy) return;
@@ -4853,7 +4937,7 @@ async function gPull() {
     const f = await driveFind(STATE_FILE); if (!f) return;
     const at = Number((f.appProperties || {}).at || 0);
     if (at <= (meta.at || 0)) return;
-    if (meta.dirty) { await gPush(true); return; }   // burada yeni yazılanlar var: onlar kazanır
+    if (meta.dirty) { if (meta.forcePush) await gPush(true); else gAskOld(meta, at); return; }   // 22.12: iki tarafta da değişiklik var: sormadan hiçbirini ezme
     const pack = await driveGet(f.id);
     const st = JSON.parse(td.decode(await unseal(G.dek, pack.box)));
     const rc = stateCount(st), lc = stateCount(S);
@@ -4870,7 +4954,7 @@ async function gPull() {
     S = Object.assign(defaultState(), st);
     for (const k of ['symbolDesc', 'settings', 'brush']) S[k] = Object.assign(defaultState()[k], S[k] || {});
     migrateState();
-    await DB.set('state', S);
+    await stateWrite();
     if (pack.auth) { AUTH = pack.auth; await DB.set('auth', AUTH); }
     meta.fileId = f.id; meta.at = at; meta.count = rc; meta.wrapP = pack.wrapP; meta.wrapR = pack.wrapR; meta.salt = pack.salt; await gMetaSave();
     await hesapApplyRemote(pack, meta);
@@ -4926,7 +5010,7 @@ async function gRestore(secret, isRec) {
   const st = JSON.parse(td.decode(await unseal(G.dek, pack.box)));
   S = Object.assign(defaultState(), st);
   for (const k of ['symbolDesc', 'settings', 'brush']) S[k] = Object.assign(defaultState()[k], S[k] || {});
-  migrateState(); await DB.set('state', S);
+  migrateState(); await stateWrite();
   AUTH = pack.auth; await DB.set('auth', AUTH);
   G.meta = { connected: true, fileId: remote.id, salt: pack.salt, wrapP: pack.wrapP, wrapR: pack.wrapR, at: Number((remote.appProperties || {}).at || pack.at || 0), dirty: false, files: {}, hfiles: {} };
   await gMetaSave();
@@ -5332,10 +5416,11 @@ async function boot() {
   document.head.appendChild(fav);
   await DB.init();
   const saved = await DB.get('state');
-  if (saved) S = Object.assign(defaultState(), saved);
+  if (saved && saved.zkEnc) { AR_PEND = saved; const look = await DB.get('look'); if (look) Object.assign(S.settings, look); }
+  else if (saved) S = Object.assign(defaultState(), saved);
   for (const k of ['symbolDesc', 'settings', 'brush']) S[k] = Object.assign(defaultState()[k], S[k] || {});
   migrateState();
-  if (!S.settings.firstUse) { S.settings.firstUse = Date.now(); DB.set('state', S); }
+  if (!S.settings.firstUse && !AR_PEND) { S.settings.firstUse = Date.now(); stateWrite(); }
   applyTheme();
   AUTH = await DB.get('auth');
   renderTop();
@@ -5375,7 +5460,8 @@ async function boot() {
       if (al && Date.now() - lastActivity > al * 60000) lockApp();
     }
   }, 20000);
-  window.addEventListener('beforeunload', () => { clearTimeout(saveTimer); DB.set('state', S); });
+  window.addEventListener('beforeunload', () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; stateWrite(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) { clearTimeout(saveTimer); saveTimer = null; stateWrite(); } });
 }
 boot();
 </script>
