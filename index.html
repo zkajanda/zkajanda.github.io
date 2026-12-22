@@ -107,9 +107,9 @@ body.has-side #app { padding-right: var(--side-w, 400px); }
 .planet-btn svg { display: block; width: 34px; height: 34px; transition: transform .4s ease; }
 .planet-btn:hover svg { transform: rotate(-12deg) scale(1.06); }
 /* 21.12: ev, tarih ve gezegen aynı satırda ortalı; tarih okları sabit (yazı alanı sabit genişlikte) */
-.topbar .left, .topbar .right { align-self: end; }
-#homeBtn, .planet-btn { padding: 2px; display: flex; position: relative; top: 2px; }
-@media (max-width: 900px) { #homeBtn, .planet-btn { top: 4px; } }
+.topbar .left, .topbar .right { align-self: stretch; display: flex; align-items: center; margin: -12px 0 -8px; } /* 22.12: ev ve gezegen kartın tam ortasında */
+.topbar .right { justify-content: flex-end; }
+#homeBtn, .planet-btn { padding: 2px; display: flex; }
 .date-title { text-align: center; box-sizing: border-box; }
 
 /* ---------- Arama sonuçları ---------- */
@@ -1191,7 +1191,7 @@ body.has-side #kaset { right: calc(var(--side-w, 400px) + 26px); }
 .acc-ic .icon-btn { padding: 4px; }
 .acc-ic .ic { width: 18px; height: 18px; }
 .acc-ic .lk { color: var(--wine); }
-.acc-back { border: 0; background: none; font: 20px/1 var(--font); color: var(--ink-soft); cursor: pointer; padding: 0 6px 2px 0; }
+.acc-back { border: 0; background: none; color: var(--ink-soft); cursor: pointer; padding: 0 6px 0 0; display: flex; } .acc-back .ic { width: 16px; height: 16px; }
 .acc-ln { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 2px; font-size: 13.5px; border-bottom: 1px dashed var(--rule-soft, rgba(190, 172, 162, .35)); }
 .acc-g { display: flex; align-items: center; gap: 7px; }
 .acc-g .g-dot { width: 7px; height: 7px; border-radius: 50%; background: #c9bfb7; display: inline-block; }
@@ -1215,12 +1215,28 @@ body.has-side #kaset { right: calc(var(--side-w, 400px) + 26px); }
 #accountPop .app-ver { margin-top: 10px; }
 
 /* 21.12: pencerede geri (‹) */
-.modal-head .m-back { position: absolute; left: 14px; top: 14px; font: 22px/1 var(--font); color: var(--ink-soft); padding: 2px 8px; }
+.modal-head .m-back { position: absolute; left: 14px; top: 14px; }
 .modal-head .m-back[hidden] { display: none; }
 
 /* 22.12: üst tarih kartı da kâğıtla bütün: fotoğraflı temada sayfanın buzlu kâğıdıyla aynı ton */
 body.photo .topbar { background: var(--frost); backdrop-filter: blur(16px) saturate(1.1); -webkit-backdrop-filter: blur(16px) saturate(1.1); }
 body.dim .topbar .search .ic, body.dim .topbar #prevDay, body.dim .topbar #nextDay { color: var(--ink-soft); }
+
+
+
+/* 22.12: Hesabım sade: kilit, sandık, iki nokta, ferman tek sırada */
+.acc-head { border-bottom: 0; padding-bottom: 4px; }
+.acc-row2 { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 6px 0 4px; }
+.acc-row2 .icon-btn { padding: 4px; }
+.acc-row2 .ic { width: 21px; height: 21px; }
+.acc-row2 .lk { color: var(--wine); }
+.acc-row2 .chest-btn { color: #c49a4e; }
+.acc-row2 .acc-fer .ferman-ic { width: 23px; height: 23px; }
+.acc-dots { display: contents; }
+.acc-dot { width: 29px; height: 29px; border: 0; padding: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; --d: #cfc6bf; }
+.acc-dot::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--d); box-shadow: 0 0 0 3px color-mix(in srgb, var(--d) 28%, transparent); transition: transform .15s; }
+.acc-dot.on { --d: #8fb59a; } .acc-dot.wait { --d: #e2c48f; }
+.acc-dot:hover::before { transform: scale(1.18); }
 /* ===== 21.12 ===== */
 /* Temalar: kaldır, ekle, kaldırılanlar */
 .theme-card .th-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(255, 252, 248, .85); color: #8a7a74; display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
@@ -3082,7 +3098,7 @@ const openModals = [];   // {el, name, close}
 let sideWin = null;      // {el, name}
 
 function makeModal({ title, color = '#c9b3c8', sub = '', size = '', name = null, sideable = false, side = false, wide = false, body = '', foot = '', onClose = null }) {
-  const head = `<div class="modal-head"><button class="icon-btn m-back" data-m="back" title="Geri (Esc)" hidden>‹</button><span class="brush-title" style="--c:${color}">${esc(title)}</span>
+  const head = `<div class="modal-head"><button class="icon-btn m-back" data-m="back" title="Geri (Esc)" hidden>${icon('chevL')}</button><span class="brush-title" style="--c:${color}">${esc(title)}</span>
     <div class="actions">${sideable ? `<button class="icon-btn" data-m="side" title="${side ? 'Ortada aç' : 'Yana al'}">${icon('panel')}</button>` : ''}<button class="icon-btn" data-m="close" title="Kapat">${icon('close')}</button></div></div>`;
   const inner = `${head}<div class="modal-body">${body}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ''}`;
   let el, rec;
@@ -4234,7 +4250,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '22.12.2026·5';
+const APP_VERSION = '22.12.2026·9';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4371,10 +4387,10 @@ function showHesap(hash = '') {
   closeHesap(); [...openModals].forEach(m => m.close()); if (sideWin) sideWin.close();
   window.HESAP_OK = true;
   const w = document.createElement('div'); w.id = 'hesapWin';
-  w.innerHTML = `<iframe src="hesap.html?t=${Date.now()}${hash}" title="Hesap"></iframe><div class="hesap-act"><button class="icon-btn" data-h="side" title="Yana al">${icon('panel')}</button><button class="icon-btn" data-h="close" title="Kapat">${icon('close')}</button></div>`;
+  w.innerHTML = `<iframe src="hesap.html?t=${Date.now()}${hash}" title="Hesap"></iframe><div class="hesap-act"><button class="icon-btn h-back" data-h="back" title="Geri (Esc)">${icon('chevL')}</button><button class="icon-btn" data-h="side" title="Yana al">${icon('panel')}</button><button class="icon-btn" data-h="close" title="Kapat">${icon('close')}</button></div>`;
   document.body.appendChild(w);
   $('.hesap-act', w).onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return;
-    if (b.dataset.h === 'close') return hesapUserClose();
+    if (b.dataset.h === 'close' || b.dataset.h === 'back') return hesapUserClose();
     const side = w.classList.toggle('side'); b.title = side ? 'Tam ekran' : 'Yana al';
     document.body.classList.toggle('has-side', side); if (side) document.body.style.setProperty('--side-w', 'min(60vw, 100vw - 420px)'); else document.body.style.removeProperty('--side-w'); };
 }
@@ -4383,14 +4399,13 @@ function closeHesap() { const w = $('#hesapWin'); if (w) { if (w.classList.conta
 function renderAccount(edit = false) {
   const p = $('#accountPop');
   if (!edit) {
-    p.innerHTML = `<div class="acc-head"><b>${esc(AUTH.user)}</b><span class="acc-ic"><button class="icon-btn" data-acc="edit" title="Düzenle">${icon('pencil')}</button><button class="icon-btn lk" data-acc="lock" title="Kilitle (Ctrl+J)">${icon('lock')}</button><button class="icon-btn chest-btn lk" data-acc="chest" title="Sandık: yedek al / yedekten yükle">${icon('chest')}</button></span></div>
-      ${ON_WEB ? '<div id="gRow" class="acc-lines"></div>' : ''}
-      <div class="acc-ln acc-snd" data-acc="snd" role="button"><span>Görev gönderenler</span><span class="acc-v">${sendersList().length} ›</span></div>
+    p.innerHTML = `<div class="acc-head"><b>${esc(AUTH.user)}</b><span class="acc-ic"><button class="icon-btn" data-acc="edit" title="Düzenle">${icon('pencil')}</button></span></div>
+      <div class="acc-row2"><button class="icon-btn lk" data-acc="lock" title="Kilitle (Ctrl+J)">${icon('lock')}</button><button class="icon-btn chest-btn" data-acc="chest" title="Sandık: yedek al / yedekten yükle">${icon('chest')}</button>${ON_WEB ? '<span id="gRow" class="acc-dots"></span>' : ''}<button class="icon-btn acc-fer" data-acc="snd" title="Görev gönderenler (${sendersList().length})">${fermanSvg()}</button></div>
       <div class="app-ver">Sürüm ${APP_VERSION} · <span id="hesapVer"></span></div>`;
     fetch('hesap.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = /HESAP_VERSION='([^']+)'/.exec(t); const e = document.getElementById('hesapVer'); if (e) e.textContent = 'Hesap ' + (m ? m[1] : '—'); }).catch(() => {});
     if (ON_WEB) gMeta().then(() => syncBadge());
   } else {
-    p.innerHTML = `<div class="acc-head"><button class="acc-back" data-acc="home" title="Geri">‹</button><b>Hesap bilgileri</b><span></span></div><form class="acc-form">
+    p.innerHTML = `<div class="acc-head"><button class="acc-back" data-acc="home" title="Geri">${icon('chevL')}</button><b>Hesap bilgileri</b><span></span></div><form class="acc-form">
       <input type="text" class="u" value="${esc(AUTH.user)}" placeholder="Kullanıcı adı">
       ${pwField('cur', 'Mevcut şifre')}
       ${pwField('n1', 'Yeni şifre (isteğe bağlı)')}
@@ -5259,15 +5274,16 @@ function syncBadge(err) {
   el.innerHTML = gRowHTML(err);
 }
 /* 21.12: Hesabım'da bağlantılar yazıyla, tek bakışta */
+/* 22.12: Hesabım'da bağlantılar iki nokta; üzerine gelince ne olduğu ve durumu yazar, tıklayınca eşitler ya da bağlar */
 function gRowHTML(err) {
   const meta = G.meta || {};
   const when = meta.at ? new Date(meta.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—';
   const ok = meta.connected && gHasToken() && !err;
-  const gLine = meta.connected ? `<div class="acc-ln"><span class="acc-g"><i class="g-dot ${ok ? 'on' : ''}"></i>Google</span><span class="acc-v">${ok ? (meta.dirty ? 'eşitleniyor' : when) : 'bağlantı bekliyor'}<button class="icon-btn g-sync" data-g="now" data-tip="Şimdi eşitle">${icon('repeat')}</button></span></div>`
-    : `<div class="acc-ln"><span class="acc-g"><i class="g-dot"></i>Google</span><button class="acc-lnk" data-g="connect">bağlan</button></div>`;
-  const cLine = coOn() ? `<div class="acc-ln"><span class="acc-g"><i class="g-dot ${coHas() ? 'on' : ''}"></i>Şirket e-postası</span><span class="acc-v">${coHas() ? 'bağlı' : `<button class="acc-lnk" data-g="now">bağlantı bekliyor</button>`}</span></div>`
-    : `<div class="acc-ln"><span class="acc-g"><i class="g-dot"></i>Şirket e-postası</span><button class="acc-lnk" data-g="co">bağla</button></div>`;
-  return gLine + cLine;
+  const g = meta.connected ? `<button class="acc-dot ${ok ? 'on' : 'wait'}" data-g="now" title="Google · ${ok ? (meta.dirty ? 'eşitleniyor' : 'eşitlendi ' + when) : 'bağlantı bekliyor'} (tıkla: şimdi eşitle)"></button>`
+    : `<button class="acc-dot" data-g="connect" title="Google · bağlı değil (tıkla: bağlan)"></button>`;
+  const c = coOn() ? `<button class="acc-dot ${coHas() ? 'on' : 'wait'}" data-g="now" title="Şirket e-postası · ${coHas() ? 'bağlı' : 'bağlantı bekliyor (tıkla: bağla)'}"></button>`
+    : `<button class="acc-dot" data-g="co" title="Şirket e-postası · bağlı değil (tıkla: bağla)"></button>`;
+  return g + c;
 }
 /* Görev gönderenler: { label (görevde, ör. Csk), hitap (mesajda, ör. Sedat Bey), addr } */
 function sendersList() {
@@ -5279,13 +5295,13 @@ function sendersSave() { S.settings.taskFrom = sendersList().map(x => x.addr); s
 function renderSenders(p, add) {
   const L = sendersList();
   if (add) {
-    p.innerHTML = `<div class="acc-head"><button class="acc-back" data-acc="snd" title="Geri">‹</button><b>Yeni gönderen</b><span></span></div>
+    p.innerHTML = `<div class="acc-head"><button class="acc-back" data-acc="snd" title="Geri">${icon('chevL')}</button><b>Yeni gönderen</b><span></span></div>
       <div class="snd-form"><label>Etiket<input type="text" class="sf-l" maxlength="12" placeholder="Csk"></label><label>Hitap<input type="text" class="sf-h" maxlength="30" placeholder="Sedat Bey"></label><label>Adres<input type="text" inputmode="email" class="sf-a" placeholder="ad@sirket.com"></label>
       <div class="small-note err" style="color:var(--wine)"></div><div class="snd-btns"><button class="btn small ghost" data-acc="snd">Vazgeç</button><button class="btn small" data-acc="sndok">Kaydet</button></div></div>`;
     setTimeout(() => { const i = $('.sf-l', p); i && i.focus(); }, 0);
     return;
   }
-  p.innerHTML = `<div class="acc-head"><button class="acc-back" data-acc="home" title="Geri">‹</button><b>Görev gönderenler</b><button class="acc-lnk" data-acc="sndadd">+ Ekle</button></div>
+  p.innerHTML = `<div class="acc-head"><button class="acc-back" data-acc="home" title="Geri">${icon('chevL')}</button><b>Görev gönderenler</b><button class="acc-lnk" data-acc="sndadd">+ Ekle</button></div>
     <div class="snd-list">${L.length ? L.map((x, i) => `<div class="snd-it" title="${esc(x.addr)}"><span><span class="snd-tag">${esc(x.label || '—')}</span>${esc(x.hitap || '')}</span><button class="icon-btn" data-sndx="${i}" title="Çıkar">${icon('close')}</button></div>`).join('') : '<div class="small-note" style="text-align:center;padding:8px 0">Henüz yok</div>'}</div>
     <div class="small-note" style="text-align:center;margin-top:6px">Adres, satırın üzerine gelince görünür.</div>`;
 }
