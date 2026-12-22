@@ -285,8 +285,8 @@ select:focus, input:focus, textarea:focus { border-color: #c4aeb6; }
   color: var(--ink);
 }
 .brush-title::before {
-  content: ""; position: absolute; inset: 4px -4px 2px -2px; z-index: -1; background: var(--c, #c9b3c8);
-  opacity: .55; filter: blur(5px); border-radius: 46% 58% 42% 60% / 62% 44% 58% 40%;
+  content: ""; position: absolute; inset: 3px -6px 2px -6px; z-index: -1; background: var(--c, #c9b3c8);
+  opacity: .55; filter: blur(5px); border-radius: 16px;
 }
 .modal-body { padding: 4px 26px 10px; overflow: auto; }
 .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 12px 26px 20px; gap: 10px; }
@@ -922,7 +922,7 @@ input, textarea, select { font-family: var(--font); }
 .status-line[data-kind="left"], .status-line[data-kind="task"], .status-line[data-kind="alarm"] {
   background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: transparent; color: var(--ink); z-index: 160; }
 .status-line[data-kind]:not([data-kind=""])::before { content: ""; position: absolute; inset: 3px -8px 1px -6px; z-index: -1; opacity: .62; filter: blur(5px);
-  border-radius: 46% 58% 42% 60% / 62% 44% 58% 40%; background: var(--kc); }
+  border-radius: 16px; background: var(--kc); }
 .status-line[data-kind=""]::before { display: none; }
 .status-line[data-kind="left"] { --kc: #a8cad2; }
 .status-line[data-kind="task"] { --kc: #c77f80; }
@@ -932,7 +932,7 @@ input, textarea, select { font-family: var(--font); }
 .status-line[data-kind]:not([data-kind=""]) .st-icon { color: var(--ink); }
 .status-line[data-kind]:not([data-kind=""])::after { content: ""; position: absolute; inset: 0 -14px; z-index: -2; background: color-mix(in srgb, var(--paper, #fffcf8) 70%, transparent); filter: blur(8px); border-radius: 50%; }
 .toast.kind-alarm { position: relative; isolation: isolate; }
-.toast.kind-alarm::before { content: ""; position: absolute; inset: 8px 10px; z-index: -1; background: #e7c27c; opacity: .5; filter: blur(7px); border-radius: 46% 58% 42% 60% / 62% 44% 58% 40%; }
+.toast.kind-alarm::before { content: ""; position: absolute; inset: 8px 10px; z-index: -1; background: #e7c27c; opacity: .5; filter: blur(7px); border-radius: 16px; }
 
 /* ---------- Kategori menüsü (sağ tık) ---------- */
 .cat-menu { padding: 6px; min-width: 170px; }
@@ -955,7 +955,7 @@ input, textarea, select { font-family: var(--font); }
 .ws-t ~ .ws-t { margin-top: 18px; }
 .ws-cat { display: flex; align-items: center; gap: 14px; font: italic 14.5px var(--font); color: var(--ink-soft); padding: 4px 0; border-bottom: 1px dashed color-mix(in srgb, var(--rule) 70%, transparent); }
 .ws-chip { position: relative; z-index: 0; font: bold 12px var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); min-width: 110px; padding: 1px 8px; font-style: normal; }
-.ws-chip::before { content: ""; position: absolute; inset: 1px -2px 0; z-index: -1; background: var(--c); opacity: .55; filter: blur(3px); border-radius: 46% 58% 42% 60% / 62% 44% 58% 40%; }
+.ws-chip::before { content: ""; position: absolute; inset: 1px -2px 0; z-index: -1; background: var(--c); opacity: .55; filter: blur(3px); border-radius: 16px; }
 .ws-left { color: var(--ink); }
 .ws-empty { font: italic 14px var(--font); color: var(--ink-faint); }
 .ws-row { display: flex; align-items: center; gap: 10px; font-size: 15px; padding: 3px 0; border-bottom: 1px dashed color-mix(in srgb, var(--rule) 70%, transparent); }
@@ -4025,8 +4025,8 @@ let curTheme = null;
 async function applyTitleBar(t) {
   t = t || curTheme; if (!t) return; curTheme = t;
   const root = document.documentElement, photo = document.body.classList.contains('photo');
-  let col = getComputedStyle(root).getPropertyValue('--desk').trim() || '#f2ece7', dim = t[3];
-  if (photo) { const a = await themeAvg(t); if (a) { const fa = parseFloat((getComputedStyle(root).getPropertyValue('--frost').match(/,\s*([\d.]+)\)\s*$/) || [])[1] || '.73'); dim = fa * .985 + (1 - fa) * lumOf(a) < .66; col = hex6(a); } }
+  let col = getComputedStyle(root).getPropertyValue('--paper').trim() || '#fbf8f5', dim = t[3]; // 22.12: başlık çubuğu sayfanın kâğıt tonunu alır
+  if (photo) { const a = await themeAvg(t); if (a) { const fa = parseFloat((getComputedStyle(root).getPropertyValue('--frost').match(/,\s*([\d.]+)\)\s*$/) || [])[1] || '.73'); dim = fa * .985 + (1 - fa) * lumOf(a) < .66; col = hex6([255, 252, 248].map((v, i) => Math.round(fa * v + (1 - fa) * a[i]))); } }
   document.body.classList.toggle('dim', !!dim);
   const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = col;
 }
@@ -4234,7 +4234,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '22.12.2026·3';
+const APP_VERSION = '22.12.2026·5';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
