@@ -846,8 +846,9 @@ input, textarea, select { font-family: var(--font); }
 
 
 /* Renk ekle: pastel palet */
-.pp-g { display: grid; grid-template-columns: 112px repeat(4, 34px); gap: 8px 14px; align-items: center; justify-content: center; }
-.pp-g i { font-size: 12px; text-align: center; color: #9a8f8a; }
+.pp-g { display: flex; gap: 14px; justify-content: center; align-items: flex-start; }
+.pp-s { display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 44px; }
+.pp-s .pp-n { font-size: 12.5px; margin-bottom: 2px; }
 .pp-n { font-style: italic; font-size: 13.5px; color: #6b5f5a; }
 .pp-d { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0,0,0,.08); background: var(--pc); cursor: pointer; padding: 0; justify-self: center; }
 .pp-d:hover { transform: scale(1.08); }
@@ -1759,7 +1760,7 @@ async function arMigrate() {
 /* kayıt kilitli ama şifre anahtarı açmadı (şifre başka cihazda değişmiş olabilir): kurtarma koduyla aç */
 async function arEnsureKey(pw) {
   if (!CAN_LOCK || AR) return;
-  const sec = await new Promise(r => confirmBox({ text: 'Ajandanın bu bilgisayardaki kaydı da kilitlenecek; şifren olmadan diskten okunamayacak.<br><br>Bunun için bir kereliğine şifreni ve kurtarma kodunu iste.', buttons: [{ label: 'Sonra', fn: () => r(null) }, { label: 'Kilitle', primary: true, fn: () => askLockSecrets().then(r) }] }));
+  const sec = await new Promise(r => confirmBox({ text: 'Ajandanın bu bilgisayardaki kaydı da kilitlenecek; şifren olmadan diskten okunamayacak.<br><br>Bunun için bir kereliğine şifreni ve kurtarma kodunu yazman gerekecek.', buttons: [{ label: 'Sonra', fn: () => r(null) }, { label: 'Kilitle', primary: true, fn: () => askLockSecrets().then(r) }] }));
   if (!sec) return;
   await bCreate(sec.pass, sec.rec); await hstLoad(); await arMigrate(); status('Bu bilgisayardaki kayıt kilitlendi.');
 }
@@ -3171,7 +3172,7 @@ function keepFocus(m) {
   back();
 }
 function confirmBox({ text, buttons }) {
-  const m = makeModal({ title: 'Onay', size: 'sm', body: `<div class="confirm-text">${text}</div>`, foot: buttons.map((b, i) => `<button class="btn ${b.primary ? '' : b.danger ? 'wine' : 'ghost'}" data-cb="${i}">${esc(b.label)}</button>`).join('') });
+  const m = makeModal({ title: 'Onay', size: 'sm', color: '#dcc6bd', body: `<div class="confirm-text">${text}</div>`, foot: buttons.map((b, i) => `<button class="btn ${b.primary ? '' : b.danger ? 'wine' : 'ghost'}" data-cb="${i}">${esc(b.label)}</button>`).join('') });
   m.foot.style.justifyContent = 'center';
   m.foot.addEventListener('click', e => { const b = e.target.closest('[data-cb]'); if (!b) return; m.close(); buttons[b.dataset.cb].fn && buttons[b.dataset.cb].fn(); });
   const p = m.foot.querySelector('.btn'); p && p.focus();
@@ -3588,22 +3589,26 @@ WINDOWS.renkler = {
 
 /* ===== Renk ekle: ajandanın pastel paleti (10 aile × açık/pastel/puslu/koyu), 2 özel renk, son silinenler ===== */
 const PASTEL_AILE = [
-  ['Gül kurusu', ['#f3e1df', '#e7c7c4', '#d4b8b6', '#c3999a']], ['Şeftali', ['#f8e6da', '#f2d3c0', '#dfc2b2', '#d4a68e']],
-  ['Krem / bal', ['#f6ecd2', '#eedcb0', '#dccfae', '#c9b07e']], ['Adaçayı', ['#e3e8dc', '#c3cbb8', '#b5c0b2', '#95a38f']],
-  ['Puslu mavi', ['#e2ecee', '#bed4d9', '#b4c3c7', '#8fa8b0']], ['Lavanta', ['#e8e0e9', '#d3c4d6', '#c2b5c4', '#a593a8']],
-  ['Mürdüm', ['#e6d8dd', '#d6bec3', '#bba4b2', '#9d8494']], ['Puslu kırmızı', ['#f0dada', '#e3b5b6', '#d29d9e', '#c77f80']],
-  ['Vizon / gri', ['#ece8e6', '#d5cfcf', '#c8c1c4', '#a59c9f']], ['Kum', ['#eee3d6', '#dccbb6', '#cdbca8', '#b39e86']], ['Pus', ['#e3d8d1', '#e2c48f', '#c4b5b7', '#aca2a2']] ]; /* 23.12: bildirimlerdeki pus tonları */
+  ['Sarı', [['#e8d5b5', 'Kum'], ['#e9cfc4', 'Şeftali pudra'], ['#efc4a6', 'Kayısı koyu']]],
+  ['Yeşil', [['#e3e8dc', 'Adaçayı açık'], ['#c7ddd8', 'Su yeşili'], ['#d4d9cb', 'Adaçayı ince'], ['#d8d3b4', 'Zeytin açık'], ['#bfd8d2', 'Nane'], ['#c3cbb8', 'Adaçayı pastel'], ['#b5c0b2', 'Adaçayı puslu']]],
+  ['Mavi', [['#e2ecee', 'Puslu mavi açık'], ['#bed4d9', 'Puslu mavi pastel'], ['#c8d1d4', 'Buz grisi'], ['#b4c3c7', 'Puslu mavi puslu'], ['#9eafba', 'Puslu mavi derin']]],
+  ['Gül', [['#f3e1df', 'Gül kurusu açık'], ['#ead6d6', 'Gül pudra'], ['#e7c7c4', 'Gül kurusu pastel'], ['#d6bec3', 'Mürdüm pastel'], ['#e3b5b6', 'Puslu kırmızı pastel'], ['#d6afaf', 'Gül kurusu derin'], ['#c7acb1', 'Mürdüm derin']]],
+  ['Vizon', [['#d9cfd0', 'Gül-gri açık'], ['#d5d0d2', 'Vizon açık'], ['#cdc5cb', 'Vizon lila'], ['#cdbfc4', 'Gül vizon'], ['#c8c1c4', 'Vizon puslu'], ['#c4b5b7', 'Gül-gri'], ['#bfb1b4', 'Vizon derin']]],
+  ['Kırmızı', [['#e9b7b0', 'Mercan koyu'], ['#d29d9e', 'Puslu kırmızı puslu'], ['#c77f80', 'Puslu kırmızı koyu']]]
+]; /* 23.12: ortak boyama paleti — aile = sütun, tonlar açıktan koyuya */
+const PASTEL_GECIS = [['linear-gradient(90deg,#efd4d2,#c77f80)', 'Gül geçişi'], ['linear-gradient(90deg,#ddd3da,#b3a2b0)', 'Gül geçişi açık'], ['linear-gradient(90deg,#e3dad5,#b6a89f)', 'Gül geçişi derin']];
 function openPastelPicker(kind, after) {
   S.ozelRenk = S.ozelRenk || {}; if (!S.ozelRenk[kind]) S.ozelRenk[kind] = [null, null];
   S.silinenRenk = S.silinenRenk || {};
-  const m = makeModal({ title: kind === 'thin' ? 'İnce fırçaya ekle' : 'Kalın fırçaya ekle', color: '#d8c3cf', body: '<div class="pp"></div>' });
+  const m = makeModal({ title: kind === 'thin' ? 'İnce fırçaya ekle' : 'Kalın fırçaya ekle', color: '#dcc6bd', body: '<div class="pp"></div>' });
   const box = $('.pp', m.el); let edit = -1;
   const has = c => S.brush[kind].includes(c);
-  const dot = (c, ek = '') => `<button class="pp-d ${has(c) ? 'var' : ''} ${ek}" data-pp="${esc(c)}" title="${has(c) ? 'Zaten palette' : esc(c)}" style="--pc:${c}"></button>`;
+  const dot = (c, ek = '', ad = '') => `<button class="pp-d ${has(c) ? 'var' : ''} ${ek}" data-pp="${esc(c)}" title="${has(c) ? 'Zaten palette' : esc(ad ? ad + ' · ' + (c[0] === '#' ? c : 'geçiş') : c)}" style="--pc:${c}"></button>`;
   const norm = v => { v = (v || '').trim().toLowerCase(); if (v && v[0] !== '#') v = '#' + v; return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(v) ? v : null; };
   const draw = () => {
     const oz = S.ozelRenk[kind]; const sl = (S.silinenRenk[kind] || []).filter(c => !has(c));
-    box.innerHTML = `<div class="pp-g"><span></span><i>açık</i><i>pastel</i><i>puslu</i><i>koyu</i>${PASTEL_AILE.map(([n, cs]) => `<span class="pp-n">${n}</span>${cs.map(c => dot(c)).join('')}`).join('')}</div>
+    const sut = kind === 'thin' ? [...PASTEL_AILE, ['Geçiş', PASTEL_GECIS]] : PASTEL_AILE;
+    box.innerHTML = `<div class="pp-g">${sut.map(([n, cs]) => `<div class="pp-s"><span class="pp-n">${n}</span>${cs.map(([c, ad]) => dot(c, '', ad)).join('')}</div>`).join('')}</div>
       <div class="pp-alt"><span class="pp-n">Özel</span>${[0, 1].map(i => oz[i] ? `<span class="pp-oz">${dot(oz[i])}<button class="pp-k" data-ppk="${i}" title="Kodu değiştir">${icon('pencil')}</button><small>${esc(oz[i])}</small></span>` : `<span class="pp-oz"><button class="pp-bos" data-ppk="${i}" title="Özel renk ekle">${icon('plus')}</button><small>&nbsp;</small></span>`).join('')}</div>
       ${sl.length ? `<div class="pp-alt"><span class="pp-n">Son silinenler</span>${sl.map(c => `<span class="pp-oz">${dot(c, 'sil')}</span>`).join('')}</div>` : ''}
       <div class="pp-kod" hidden><input class="pp-in" placeholder="#d8c3cf" maxlength="7"><input type="color" class="pp-cs" title="Renk seçici"><span class="pp-on"></span><button class="btn small ghost" data-ppx="sil">Temizle</button><button class="btn small" data-ppx="kay">Kaydet</button><div class="err"></div></div>`;
@@ -4261,7 +4266,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '23.12.2026·8';
+const APP_VERSION = '23.12.2026·9';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
