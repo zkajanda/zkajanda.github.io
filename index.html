@@ -251,6 +251,27 @@ select:focus, input:focus, textarea:focus { border-color: #c4aeb6; }
 .brush-row .label { width: 92px; white-space: nowrap; display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-style: italic; color: var(--ink-soft); }
 .brush-row .label .ic { width: 17px; height: 17px; color: #b5654a; }
 .sw-list { display: flex; gap: 6px; flex-wrap: wrap; }
+.pal-row { align-items: flex-start; }
+.pal-pop { width: auto; }
+.pc-top { display: flex; justify-content: center; gap: 8px; margin: 2px 0 14px; }
+.pc-t { width: 40px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid #e2d9d5; background: transparent; color: #b5654a; cursor: pointer; }
+.pc-t .ic { width: 19px; height: 19px; }
+.pc-t.on { border-color: #b9aaa4; background: #efe6e2; }
+.pc-g { display: flex; gap: 10px; justify-content: center; align-items: flex-start; }
+.rk-g { justify-content: flex-start; gap: 8px; }
+.rk-g .pc-s { gap: 4px; }
+.pc-s { display: flex; flex-direction: column; gap: 8px; }
+.pc-d { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(62,53,54,.1); background: var(--pc); padding: 0; cursor: pointer; transition: transform .12s; }
+.pc-d:hover { transform: scale(1.12); }
+.pc-d.sel { box-shadow: 0 0 0 2px #fffdfb, 0 0 0 3.5px #8a7a74; }
+.pc-d.off { opacity: .3; cursor: default; transform: none; }
+.pc-add { display: flex; justify-content: center; margin-top: 14px; }
+.pc-plus { width: 30px; height: 30px; border-radius: 50%; border: 1px dashed #cbbfba; display: inline-flex; align-items: center; justify-content: center; color: #9a8f8a; cursor: pointer; position: relative; }
+.pc-plus .ic { width: 15px; height: 15px; }
+.pc-plus input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pal-row .label { padding-top: 6px; }
+.pal-cols { display: flex; gap: 5px; align-items: flex-start; }
+.pal-col { display: flex; flex-direction: column; gap: 3px; }
 .sw {
   border: 0; cursor: pointer; padding: 0; background: var(--c); position: relative;
 }
@@ -1313,6 +1334,7 @@ const ICON_PATHS = {
   folder: '<path d="M3.5 7.5a1.5 1.5 0 011.5-1.5h4.3l2 2.2H19a1.5 1.5 0 011.5 1.5V18a1.5 1.5 0 01-1.5 1.5H5A1.5 1.5 0 013.5 18z"/>',
   image: '<rect x="4" y="4.5" width="16" height="15" rx="1.8"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4"/>',
   notebook: '<path d="M6 3.5h9.5a2 2 0 012 2V20.5H8a2 2 0 01-2-2z"/><path d="M6 18.5a2 2 0 012-2h9.5"/><path d="M9.5 8h5M9.5 11h3.5"/><path d="M17 3l3.5-1-1 3.5-6 6-2.5.7.7-2.5z" stroke-width="1.1"/>',
+  brushThin: '<path d="M20.5 3.5L9.6 14.4"/><path d="M9.6 14.4c-1.4.7-2.9 2.5-4.6 5.1 2.6-1.3 4.2-2.8 5.1-4.3z"/>',
   brush: '<path d="M20 4l-8.3 8.3"/><path d="M11.7 12.3c-1.8-.4-3.7.5-4.1 2.4-.4 1.8-1.1 3.4-3.1 4.8 3.6.6 6.4-.2 7.9-2.1.9-1.3.8-3.6-.7-5.1z"/>',
   exit: '<path d="M14 4.5H6.5v15H14"/><path d="M10.5 12H20M16.5 8.5L20 12l-3.5 3.5"/>',
   pin: '<path d="M14.5 3.5l6 6-2.4.6-3.6 3.6.2 3.6-1.6 1.6-3.4-3.4-4.7 4.7M7.6 11l-1.6 1.6 5.4 5.4"/><path d="M14.5 3.5l-.6 2.4-3.6 3.6-3.6-.2-1.1 1.1"/>',
@@ -2606,22 +2628,46 @@ function deleteLineAsk(k, line, done) {
 
 /* Mini palet: ince fırçada 7 aile; aileye basınca tonları altında alt alta açılır */
 const famHTML = (fam, open, selTone, attr) => `<span class="fam ${open ? 'open' : ''}">${swatch('heart', fam, `data-thin="${fam}"`, open)}${open ? `<span class="tone-col">${tonesOf(fam).map(c => attr ? swatch('heart', c, `data-tone="${c}"`, selTone === c) : `<span class="sw heart static"><i style="--c:${c}"></i></span>`).join('')}</span>` : ''}</span>`;
+/* 24.12: ortak paletin sütunları (kendi eklenen renkler tonuna göre yerleşir) */
+function palCols() {
+  const h = x => [1, 3, 5].map(i => parseInt(x.substr(i, 2), 16));
+  const lum = x => { const v = h(x); return .3 * v[0] + .59 * v[1] + .11 * v[2]; };
+  const cols = PASTEL_AILE.map(([, cs]) => cs.map(([c, ad]) => ({ c, ad })));
+  (S.palEk || []).forEach(c => { const a = h(c); let bi = 0, bd = 1e9; PASTEL_AILE.forEach(([, cs], i) => cs.forEach(([x]) => { const b = h(x), d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; if (d < bd) { bd = d; bi = i; } })); cols[bi].push({ c, ad: 'Senin rengin', mine: 1 }); });
+  cols.forEach(cs => cs.sort((x, y) => lum(y.c) - lum(x.c)));
+  return cols;
+}
 function openPalPop(anchor, k, l) {
   const cat = catOn(k, l.catId);
-  let openFam = S.brush.thin.find(f => tonesOf(f).includes(l.color)) || null;
-  const thinRow = () => S.brush.thin.map(f => famHTML(f, f === openFam, l.color, true)).join('');
-  const p = openPop(anchor, `
-    <div class="brush-row"><span class="label">${icon('brush')} Kalın fırça</span>
-      <div class="sw-list">${S.brush.thick.map(c => swatch('drop', c, `data-thick="${c}"`, c === cat.color)).join('')}</div></div>
-    <div class="brush-row"><span class="label">${icon('pencil')} İnce fırça</span>
-      <div class="sw-list fam-list">${thinRow()}</div></div>`, 'pal-pop');
+  let mode = 'thin';
+  const ek = () => (S.palEk || []);
+  const draw = () => {
+    const cur = mode === 'thick' ? cat.color : l.color;
+    const cols = palCols();
+    cols[cols.length - 1].push(...PASTEL_GECIS.map(([c, ad]) => ({ c, ad, g: 1 })));
+    const dot = o => { const b = `<button class="pc-d ${o.c === cur ? 'sel' : ''} ${o.g && mode === 'thick' ? 'off' : ''}" data-pc="${esc(o.c)}" title="${esc(o.g && mode === 'thick' ? 'Geçiş yalnız ince fırçada' : o.mine ? 'Senin rengin' : o.ad)}" style="--pc:${o.c}"></button>`; return o.mine ? `<span class="sw-edit">${b}<button class="x" data-palsil="${esc(o.c)}" title="Rengi sil">×</button></span>` : b; };
+    p.innerHTML = `<div class="pc-top"><button class="pc-t ${mode === 'thick' ? 'on' : ''}" data-pm="thick" title="Kalın fırça · kategoriyi boyar">${icon('brush')}</button><button class="pc-t ${mode === 'thin' ? 'on' : ''}" data-pm="thin" title="İnce fırça · satırı boyar">${icon('brushThin')}</button></div>
+      <div class="pc-g">${cols.map(cs => `<div class="pc-s">${cs.map(dot).join('')}</div>`).join('')}</div>
+      <div class="pc-add"><label class="pc-plus" title="Kendi rengini ekle">${icon('plus')}<input type="color" value="#d9c7c2"></label></div>`;
+  };
+  const p = openPop(anchor, '', 'pal-pop');
+  draw();
+  const reposition = () => { const r = anchor.getBoundingClientRect(), pr = p.getBoundingClientRect(); let top = r.bottom + 8; if (top + pr.height > innerHeight - 10) top = Math.max(10, r.top - pr.height - 8); p.style.top = top + 'px'; p.style.left = Math.min(innerWidth - pr.width - 10, Math.max(10, r.right - pr.width)) + 'px'; };
+  reposition();
   p.addEventListener('click', e => {
-    const th = e.target.closest('[data-thick]');
-    if (th) { dayRec(k, true).cats.find(c => c.id === l.catId).color = th.dataset.thick; save(); closePop(); renderMain(); return; }
-    const to = e.target.closest('[data-tone]');
-    if (to) { l.color = to.dataset.tone; save(); closePop(); renderMain(); return; }
-    const tn = e.target.closest('[data-thin]');
-    if (tn) { openFam = openFam === tn.dataset.thin ? null : tn.dataset.thin; $('.fam-list', p).innerHTML = thinRow(); }
+    const ps = e.target.closest('[data-palsil]'); if (ps) { S.palEk = ek().filter(x => x !== ps.dataset.palsil); save(); draw(); return; }
+    const m = e.target.closest('[data-pm]');
+    if (m) { mode = m.dataset.pm; draw(); return; }
+    const d = e.target.closest('[data-pc]');
+    if (!d || d.classList.contains('off')) return;
+    if (mode === 'thick') dayRec(k, true).cats.find(c => c.id === l.catId).color = d.dataset.pc; else l.color = d.dataset.pc;
+    save(); closePop(); renderMain();
+  });
+  p.addEventListener('change', e => {
+    if (!e.target.matches('input[type=color]')) return;
+    const c = e.target.value.toLowerCase();
+    if (!PASTEL_AILE.some(([, cs]) => cs.some(([x]) => x === c)) && !ek().includes(c)) { S.palEk = [...ek(), c]; save(); }
+    draw();
   });
 }
 
@@ -3557,13 +3603,13 @@ WINDOWS.renkler = {
       ${S.brush[kind].length < 7 ? `<button class="sw-add" title="Renk ekle" data-addpal="${kind}">${icon('plus')}</button>` : ''}</div></div>`;
     m.body.innerHTML = arKat(m, 'kalin', 'Kalın fırça', `
       <div class="cat-chips">${S.categories.map(c => `<button class="cat-chip ${c.id === m.selCat ? 'sel' : ''}" data-chip="${c.id}" style="--c:${c.color}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}</div>
-      ${row('thick', 'Kalın fırça', 'brush')}`)
-      + arKat(m, 'ince', 'İnce fırça', row('thin', 'İnce fırça', 'pencil'))
+      <div class="big-brush-row"><span class="label">${icon('brush')} Kalın fırça</span><div class="pc-g rk-g">${palCols().map(cs => `<div class="pc-s">${cs.map(o => { const sw = swatch('drop', o.c, `data-thick="${esc(o.c)}"`, S.categories.find(x => x.id === m.selCat).color === o.c, esc(o.mine ? 'Senin rengin' : o.ad)); return o.mine ? `<span class="sw-edit">${sw}<button class="x" data-palsil="${esc(o.c)}" title="Rengi sil">×</button></span>` : sw; }).join('')}</div>`).join('')}<div class="pc-s"><label class="pc-plus" title="Kendi rengini ekle">${icon('plus')}<input type="color" data-palek value="#d9c7c2"></label></div></div></div>`)
       + arKat(m, 'kurdele', 'Kurdele', `<div class="big-brush-row"><span class="label">${icon('ribbon')} Kurdele</span><div class="sw-list rib-list">
         ${RIBBONS.map(([n, c]) => `<button class="rib-sw ${S.settings.ribbon === c ? 'sel' : ''}" data-rib="${c}" title="${n}" aria-label="${n}" style="--rib:${c}"></button>`).join('')}</div></div>`);
   },
   bind(m) {
     m.body.addEventListener('click', e => {
+      const ps = e.target.closest('[data-palsil]'); if (ps) { S.palEk = (S.palEk || []).filter(x => x !== ps.dataset.palsil); save(); m.render(); return; }
       const ch = e.target.closest('[data-chip]'); if (ch) { m.selCat = ch.dataset.chip; m.render(); return; }
       const th = e.target.closest('[data-thick]');
       if (th) {
@@ -3579,6 +3625,7 @@ WINDOWS.renkler = {
     });
     m.body.addEventListener('keydown', e => { if (e.target.classList.contains('tk-add-text') && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('[data-tkadd="ok"]', m.body).click(); } });
     m.body.addEventListener('change', e => {
+      if (e.target.matches('[data-palek]')) { const c = e.target.value.toLowerCase(); if (!PASTEL_AILE.some(([, cs]) => cs.some(([x]) => x === c)) && !(S.palEk || []).includes(c)) { S.palEk = [...(S.palEk || []), c]; save(); } m.render(); return; }
       const a = e.target.closest('[data-add]'); if (!a) return;
       const kind = a.dataset.add; if (S.brush[kind].length >= 7) return;
       S.brush[kind].push(a.value); save(); m.render();
@@ -3588,14 +3635,16 @@ WINDOWS.renkler = {
 
 
 /* ===== Renk ekle: ajandanın pastel paleti (10 aile × açık/pastel/puslu/koyu), 2 özel renk, son silinenler ===== */
+/* 24.12: ortak boyama paleti — 7 sütun, kategori renkleri dahil; geçişler 7. sütunun altında (yalnız ince fırça) */
 const PASTEL_AILE = [
-  ['Sarı', [['#e8d5b5', 'Kum'], ['#e9cfc4', 'Şeftali pudra'], ['#efc4a6', 'Kayısı koyu']]],
-  ['Yeşil', [['#e3e8dc', 'Adaçayı açık'], ['#c7ddd8', 'Su yeşili'], ['#d4d9cb', 'Adaçayı ince'], ['#d8d3b4', 'Zeytin açık'], ['#bfd8d2', 'Nane'], ['#c3cbb8', 'Adaçayı pastel'], ['#b5c0b2', 'Adaçayı puslu']]],
-  ['Mavi', [['#e2ecee', 'Puslu mavi açık'], ['#bed4d9', 'Puslu mavi pastel'], ['#c8d1d4', 'Buz grisi'], ['#b4c3c7', 'Puslu mavi puslu'], ['#9eafba', 'Puslu mavi derin']]],
-  ['Gül', [['#f3e1df', 'Gül kurusu açık'], ['#ead6d6', 'Gül pudra'], ['#e7c7c4', 'Gül kurusu pastel'], ['#d6bec3', 'Mürdüm pastel'], ['#e3b5b6', 'Puslu kırmızı pastel'], ['#d6afaf', 'Gül kurusu derin'], ['#c7acb1', 'Mürdüm derin']]],
-  ['Vizon', [['#d9cfd0', 'Gül-gri açık'], ['#d5d0d2', 'Vizon açık'], ['#cdc5cb', 'Vizon lila'], ['#cdbfc4', 'Gül vizon'], ['#c8c1c4', 'Vizon puslu'], ['#c4b5b7', 'Gül-gri'], ['#bfb1b4', 'Vizon derin']]],
-  ['Kırmızı', [['#e9b7b0', 'Mercan koyu'], ['#d29d9e', 'Puslu kırmızı puslu'], ['#c77f80', 'Puslu kırmızı koyu']]]
-]; /* 23.12: ortak boyama paleti — aile = sütun, tonlar açıktan koyuya */
+  ['', [['#e8d5b5', 'Kum'], ['#e9cfc4', 'Şeftali pudra'], ['#f0c6ae', 'Şeftali · Pazaryeri'], ['#d4d9cb', 'Adaçayı ince'], ['#d8d3b4', 'Zeytin açık']]],
+  ['', [['#e3e8dc', 'Adaçayı açık'], ['#c7ddd8', 'Su yeşili'], ['#bfd8d2', 'Nane'], ['#c3cbb8', 'Adaçayı pastel'], ['#b5c5b9', 'Adaçayı · Muhasebe']]],
+  ['', [['#e2ecee', 'Puslu mavi açık'], ['#bed4d9', 'Puslu mavi pastel'], ['#c8d1d4', 'Buz grisi · Diğer'], ['#b4c3c7', 'Puslu mavi puslu'], ['#9eafba', 'Puslu mavi derin']]],
+  ['', [['#f3e1df', 'Gül kurusu açık'], ['#ead6d6', 'Gül pudra'], ['#e7c7c4', 'Gül kurusu pastel'], ['#d6bec3', 'Mürdüm pastel'], ['#dbb6bc', 'Gül · CSK']]],
+  ['', [['#d9cfd0', 'Gül-gri açık'], ['#d5d0d2', 'Vizon açık'], ['#cdc5cb', 'Vizon lila · Kargo'], ['#cdbfc4', 'Gül vizon'], ['#c8c1c4', 'Vizon puslu']]],
+  ['', [['#e9b7b0', 'Mercan koyu'], ['#d6afaf', 'Gül kurusu derin'], ['#d29d9e', 'Puslu kırmızı puslu'], ['#c77f80', 'Puslu kırmızı koyu'], ['#c7acb1', 'Mürdüm derin'], ['#bba4b2', 'Mürdüm · Genel']]],
+  ['', [['#c4b5b7', 'Gül-gri'], ['#bfb1b4', 'Vizon derin']]]
+];
 const PASTEL_GECIS = [['linear-gradient(90deg,#efd4d2,#c77f80)', 'Gül geçişi'], ['linear-gradient(90deg,#ddd3da,#b3a2b0)', 'Gül geçişi açık'], ['linear-gradient(90deg,#e3dad5,#b6a89f)', 'Gül geçişi derin']];
 function openPastelPicker(kind, after) {
   S.ozelRenk = S.ozelRenk || {}; if (!S.ozelRenk[kind]) S.ozelRenk[kind] = [null, null];
@@ -3607,7 +3656,7 @@ function openPastelPicker(kind, after) {
   const norm = v => { v = (v || '').trim().toLowerCase(); if (v && v[0] !== '#') v = '#' + v; return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(v) ? v : null; };
   const draw = () => {
     const oz = S.ozelRenk[kind]; const sl = (S.silinenRenk[kind] || []).filter(c => !has(c));
-    const sut = kind === 'thin' ? [...PASTEL_AILE, ['Geçiş', PASTEL_GECIS]] : PASTEL_AILE;
+    const sut = kind === 'thin' ? [...PASTEL_AILE, ['', PASTEL_GECIS]] : PASTEL_AILE;
     box.innerHTML = `<div class="pp-g">${sut.map(([n, cs]) => `<div class="pp-s"><span class="pp-n">${n}</span>${cs.map(([c, ad]) => dot(c, '', ad)).join('')}</div>`).join('')}</div>
       <div class="pp-alt"><span class="pp-n">Özel</span>${[0, 1].map(i => oz[i] ? `<span class="pp-oz">${dot(oz[i])}<button class="pp-k" data-ppk="${i}" title="Kodu değiştir">${icon('pencil')}</button><small>${esc(oz[i])}</small></span>` : `<span class="pp-oz"><button class="pp-bos" data-ppk="${i}" title="Özel renk ekle">${icon('plus')}</button><small>&nbsp;</small></span>`).join('')}</div>
       ${sl.length ? `<div class="pp-alt"><span class="pp-n">Son silinenler</span>${sl.map(c => `<span class="pp-oz">${dot(c, 'sil')}</span>`).join('')}</div>` : ''}
@@ -4266,7 +4315,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '23.12.2026·9';
+const APP_VERSION = '24.12.2026·4';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
