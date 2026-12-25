@@ -278,7 +278,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='25.12.2026·4';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='25.12.2026·5';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink','malLink','uAd','fs','cw','hAd'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const TKEY=LS+':taslak';
@@ -640,10 +640,10 @@ function vSatis(){
  const sel=(k,all,opts)=>`<select class="nb" data-f="${k}" style="--c:#e9e4e0">${`<option value="">${all}</option>`}${opts}</select>`;
  const row=(items)=>`<div class="nrow${items.length===6?' n6':''}">${items.join('')}</div>`;
  const nb=(attr,v,n,cur,c)=>`<button class="nb ${cur===v?'on':''}" ${attr}="${v}" style="--c:${c}">${n}</button>`;
- return `<div class="card">${row([...(R.length?[]:['<span></span>']),`<label class="nb lyk" style="--c:#e9e4e0">Liste Yükle<span class="tpl" data-tpl data-tip="Şablonu indir">${IC.down}</span><input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>`,
-  ...(R.length?[nb('data-sv','all','Genel',sv,'#e9e4e0'),nb('data-sv','gelir','Gelir',sv,'#b5c5b9'),nb('data-sv','gider','Gider',sv,'#dbb6bc'),nb('data-sv','kar','Kâr',sv,'#f3e9cc')]
+ return `<div class="card">${row([/* 25.12: satış olmasa da düzen aynı */`<label class="nb lyk" style="--c:#e9e4e0">Liste Yükle<span class="tpl" data-tpl data-tip="Şablonu indir">${IC.down}</span><input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>`,
+  ...((1)?[nb('data-sv','all','Genel',sv,'#e9e4e0'),nb('data-sv','gelir','Gelir',sv,'#b5c5b9'),nb('data-sv','gider','Gider',sv,'#dbb6bc'),nb('data-sv','kar','Kâr',sv,'#f3e9cc')]
    :['<span></span>','<span></span>','<span></span>'])])}
- ${R.length?(sv==='gider'?row([nb('data-gk','','Hepsi',gk,RED.g),nb('data-gk','m','Maliyet',gk,RED.m),nb('data-gk','kg','Kargo',gk,RED.kg),nb('data-gk','km','Komisyon',gk,RED.km),nb('data-gk','rk','Reklam',gk,RED.rk),nb('data-gk','v','Kdv + Stopaj',gk,RED.v)]):'')
+ ${(1)?(sv==='gider'?row([nb('data-gk','','Hepsi',gk,RED.g),nb('data-gk','m','Maliyet',gk,RED.m),nb('data-gk','kg','Kargo',gk,RED.kg),nb('data-gk','km','Komisyon',gk,RED.km),nb('data-gk','rk','Reklam',gk,RED.rk),nb('data-gk','v','Kdv + Stopaj',gk,RED.v)]):'')
   +`<div class="nrow n4">${[sel('t','Tüm Zamanlar',[['ozel','Özel Tarih'],['son3','Son 3 Ay'],['son6','Son 6 Ay'],['son12','Son 12 Ay'],...per].map(([v,n])=>`<option ${f.t===v?'selected':''} value="${v}">${n}${v.length===7&&aySt(v)==='kilit'?' 🔒':''}</option>`).join('')),
    `<button class="nb ${SS?'on':''}" data-sitepick style="--c:#e9e4e0">${!SS?'Tüm Siteler':SS.size===1?esc([...SS][0]):SS.size+' site'}</button>`,
    `<button class="nb ${SK?'on':''}" data-skupick style="--c:#e9e4e0">${!SK?'Tüm Ürünler':SK.size===1?esc([...SK][0]):SK.size+' ürün'}</button>`,
@@ -1909,8 +1909,10 @@ document.addEventListener('contextmenu',e=>{if(st.tab!=='satis')return;const tr=
 /* 21.12: ajandanın içindeyken, açık menü/düzenleme yoksa Esc ve farenin geri tuşu Hesap'ı kapatıp geldiğin pencereye döner */
 (()=>{if(window.parent===window)return;const busy=()=>{const a=document.activeElement;return !!(document.getElementById('askp')||document.querySelector('.cmenu,#fxpk,.skp')||ui.cut||ui.edit||ui.editP||ui.editH||ui.modal||ui.codes||ui.fxEdit||ui.menu||(a&&a!==document.body&&a.matches('input:not([readonly]),textarea,select,[contenteditable="true"]')))};
  const geri=()=>{try{parent.postMessage({zk:'hesap-esc'},'*')}catch(_){}};
- window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy())geri()},true);
- ['mousedown','mouseup'].forEach(ev=>window.addEventListener(ev,e=>{if(e.button!==3)return;e.preventDefault();if(ev==='mouseup'&&!busy())geri()},true))})();
+ /* 25.12: açık pencere varsa Esc / geri tuşu önce onu kapatır, Hesap'tan çıkarmaz */
+ const kapat=()=>{if(ui.firma){ui.firma=0;render();return true}if(ui.files){ui.files=null;render();return true}if(ui.offer)return true;return false};
+ window.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(busy())return;if(kapat()){e.preventDefault();e.stopPropagation();return}geri()},true);
+ ['mousedown','mouseup'].forEach(ev=>window.addEventListener(ev,e=>{if(e.button!==3)return;e.preventDefault();if(ev==='mouseup'&&!busy()&&!kapat())geri()},true))})();
 </script>
 
 </body></html>
