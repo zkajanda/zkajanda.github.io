@@ -278,7 +278,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='25.12.2026·1';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='25.12.2026·3';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink','malLink','uAd','fs','cw','hAd'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const TKEY=LS+':taslak';
@@ -642,7 +642,7 @@ function vSatis(){
  const nb=(attr,v,n,cur,c)=>`<button class="nb ${cur===v?'on':''}" ${attr}="${v}" style="--c:${c}">${n}</button>`;
  return `<div class="card">${row([...(R.length?[]:['<span></span>']),`<label class="nb lyk" style="--c:#e9e4e0">Liste Yükle<span class="tpl" data-tpl data-tip="Şablonu indir">${IC.down}</span><input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>`,
   ...(R.length?[nb('data-sv','all','Genel',sv,'#e9e4e0'),nb('data-sv','gelir','Gelir',sv,'#b5c5b9'),nb('data-sv','gider','Gider',sv,'#dbb6bc'),nb('data-sv','kar','Kâr',sv,'#f3e9cc')]
-   :['<span></span>',`<button class="nb" data-act="ornek" style="--c:#e9e4e0">Örnek</button>`,'<span></span>'])])}
+   :['<span></span>','<span></span>','<span></span>'])])}
  ${R.length?(sv==='gider'?row([nb('data-gk','','Hepsi',gk,RED.g),nb('data-gk','m','Maliyet',gk,RED.m),nb('data-gk','kg','Kargo',gk,RED.kg),nb('data-gk','km','Komisyon',gk,RED.km),nb('data-gk','rk','Reklam',gk,RED.rk),nb('data-gk','v','Kdv + Stopaj',gk,RED.v)]):'')
   +`<div class="nrow n4">${[sel('t','Tüm Zamanlar',[['ozel','Özel Tarih'],['son3','Son 3 Ay'],['son6','Son 6 Ay'],['son12','Son 12 Ay'],...per].map(([v,n])=>`<option ${f.t===v?'selected':''} value="${v}">${n}${v.length===7&&aySt(v)==='kilit'?' 🔒':''}</option>`).join('')),
    `<button class="nb ${SS?'on':''}" data-sitepick style="--c:#e9e4e0">${!SS?'Tüm Siteler':SS.size===1?esc([...SS][0]):SS.size+' site'}</button>`,
@@ -735,8 +735,9 @@ function satEkle(data,ix,M={},DEG=new Set()){
  const fm=M.__fat;
  if(fm==='yeni'&&DEG.size){st.sales=st.sales.filter(r=>{if(DEG.has(String(r.fatura??''))&&aySt(ayOf(r.tarih))!=='kilit'){degis++;return false}return true})}
  const have=new Map();for(const r of st.sales){const k=salesKK(r);have.set(k,(have.get(k)||0)+1)}
- const seen=new Map();let ek=0,ayni=0,kil=0;
- for(const r of N){if(aySt(ayOf(r.tarih))==='kilit'){kil++;continue}if(fm==='atla'&&DEG.has(String(r.fatura??''))){fAtla++;continue}const k=salesKK(r),n=(seen.get(k)||0)+1;seen.set(k,n);if(n<=(have.get(k)||0)){ayni++;continue}st.sales.push(r);ek++}
+ const seen=new Map();let ek=0,ayni=0,kil=0;const yid='y'+Date.now().toString(36);
+ for(const r of N){if(aySt(ayOf(r.tarih))==='kilit'){kil++;continue}if(fm==='atla'&&DEG.has(String(r.fatura??''))){fAtla++;continue}const k=salesKK(r),n=(seen.get(k)||0)+1;seen.set(k,n);if(n<=(have.get(k)||0)){ayni++;continue}r.yk=yid;st.sales.push(r);ek++}
+ if(ek){st.yuk=st.yuk||[];st.yuk.push({id:yid,ad:ui.yukAd||'Satış listesi',at:today(),n:ek})}
  save();render();toast(`${ek} satış eklendi`+(ayni?` · ${ayni} zaten vardı`:'')+(sitesiz?` · ${sitesiz} sitesiz eski kayıt silindi`:'')+(degis?` · ${DEG.size} fatura yenilendi`:'')+(fAtla?` · ${fAtla} değişmiş fatura satırı alınmadı`:'')+(atl?` · ${atl} satır seçimin üzerine alınmadı`:'')+(kil?` · ${kil} kilitli aya ait, alınmadı`:''))}
 async function satSablon(){const okunan=new Set(SAT_OKU);
  const bas=SAT_TPL.map((t,i)=>({v:t,b:1,bg:okunan.has(i)?'E0E2C6':'EEE8E2',fc:'4A403C'}));
@@ -978,7 +979,7 @@ document.addEventListener('change',e=>{const el=e.target;
  if(el.dataset.fd!=null){st.f[el.dataset.fd]=el.value;save();render();return}
  if(el.hasAttribute('data-vwadd')&&el.value){st.sites.VW.vw.items[el.value]={adet:1,fiyat:null,kargo:null};save();render();return}
  if(el.hasAttribute('data-hadd')&&el.value){const s=st.sites[st.site];s.hafta[el.value]=[...s.rows[el.value]];ui.editH=st.site+'|'+el.value;save();render();return}
- if(el.id==='file'&&el.files[0]){const fr=new FileReader();fr.onload=()=>{const wb=XLSX.read(fr.result,{type:'array'});loadSales(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true}))};fr.readAsArrayBuffer(el.files[0])}
+ if(el.id==='file'&&el.files[0]){const fr=new FileReader();const fad=el.files[0].name;fr.onload=()=>{const wb=XLSX.read(fr.result,{type:'array'});ui.yukAd=fad;loadSales(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true}))};fr.readAsArrayBuffer(el.files[0])}
 });
 document.addEventListener('input',e=>{if(e.target.id==='q'){if(st.tab==='hesap')st.qf=e.target.value;else st.q=e.target.value;save();clearTimeout(window._qt);window._qt=setTimeout(()=>{render();const q=document.getElementById('q');q.focus();q.setSelectionRange(q.value.length,q.value.length)},180)}});
 document.addEventListener('keydown',e=>{
@@ -1206,12 +1207,26 @@ function printHTML(html){const f=document.createElement('iframe');f.style.cssTex
 const docK=()=>st.tab==='hesap'?st.site:'HESAP';
 function docIcons(){const k=docK(),n=Object.values(st.files||{}).reduce((a,x)=>a+x.length,0);return `<span class="ib" data-ofolder="HESAP" data-tip="Dosyalar">${IC.folder}${n?`<i class="cnt">${n}</i>`:''}</span><span class="ib" data-clipm="${esc(k)}" data-tip="Ekle">${IC.clip}</span>${TEKLIF.includes(k)?`<span class="ib" data-firma="1" data-tip="Firma bilgileri">${IC.fgear}</span>`:''}`}
 function folderIcons(k){return `<span class="ib big" data-ofolder="${k}" title="Klasör">${IC.folder}${flist(k).length?`<i class="cnt">${flist(k).length}</i>`:''}</span><label class="ib big" title="Dosya ekle">${IC.clip}<input type="file" multiple hidden data-fadd="${k}"></label>`}
+const isOrnek=r=>/^ZK2026\d{5}$/.test(String(r.fatura??''));
+function yukList(){const ac=r=>!r.fz&&aySt(ayOf(r.tarih))!=='kilit';const L=[];const by=new Map();
+ for(const r of st.sales){if(!ac(r))continue;const k=r.yk?r.yk:isOrnek(r)?'__ornek':'__eski';by.set(k,(by.get(k)||0)+1)}
+ for(const y of [...(st.yuk||[])].reverse()){const n=by.get(y.id)||0;if(n)L.push({id:y.id,ad:y.ad,at:y.at,not:`Satış yükleme · ${n} satış`})}
+ if(by.get('__ornek'))L.push({id:'__ornek',ad:'Örnek düğmesinin ürettiği deneme satışları',at:'',not:`Deneme · ${by.get('__ornek')} satış`});
+ if(by.get('__eski'))L.push({id:'__eski',ad:'Kaydı tutulmamış önceki yüklemeler',at:'',not:`Satış yükleme · ${by.get('__eski')} satış`});
+ const top=[...by.values()].reduce((a,b)=>a+b,0);if(L.length>1)L.push({id:'__hepsi',ad:'Bütün satışlar',at:'',not:`Hepsi · ${top} satış`});
+ return L}
+function yukDel(id){const ac=r=>!r.fz&&aySt(ayOf(r.tarih))!=='kilit';const m=id==='__hepsi'?()=>true:id==='__ornek'?r=>!r.yk&&isOrnek(r):id==='__eski'?r=>!r.yk&&!isOrnek(r):r=>r.yk===id;
+ const once=st.sales.length;st.sales=st.sales.filter(r=>!(ac(r)&&m(r)));const n=once-st.sales.length;
+ if(id==='__hepsi'){st.yuk=[];st.kanalEs={}}else st.yuk=(st.yuk||[]).filter(y=>y.id!==id);
+ const kil=st.sales.filter(r=>!ac(r)).length;setTimeout(()=>toast(`${n} satış silindi`+(kil?` · kilitli aylardaki ${kil} satışa dokunulmadı`:'')),60)}
 function vFiles(){const k='HESAP',arc=true;const L=arc?Object.entries(st.files||{}).flatMap(([s,a])=>a.map(x=>({...x,src:s}))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')):flist(k);
  const rows=L.map(x=>`<tr><td>${trD(x.date)}</td><td class="l">${x.kind==='haz'?`<span class="fk">${IC.folder}</span>`:x.kind==='xls'?`<span class="fk">${IC.xls}</span>`:`<span class="fk">${IC.clip}</span>`} ${esc(x.name)}</td>${arc?`<td class="l" style="color:#8a8088">${x.src==='HESAP'?(x.kind==='xls'?'Excel':'Hesap'):esc(sname(x.src))}</td>`:''}
   <td class="fa">${x.kind=='xls'?'':`<span class="ib" data-fopen="${x.id}" title="Aç">${IC.eye}</span>`}${x.kind==='haz'?`<span class="ib" data-fprint="${x.id}" title="PDF">${IC.print}</span>`:''}<span class="ib" data-fdl="${x.id}" title="İndir">${IC.down}</span><span class="ib del" data-fdel="${x.id}" title="Sil">${IC.trash}</span></td></tr>`).join('');
+ /* 25.12: yüklenen satış listeleri — silinince o yüklemeden gelen satışlar gider */
+ const YK=yukList();const yrows=YK.map(y=>`<tr><td>${y.at?trD(y.at):''}</td><td class="l"><span class="fk">${IC.xls}</span> ${esc(y.ad)}</td><td class="l" style="color:#8a8088">${y.not}</td><td class="fa"><span class="ib del" data-yukdel="${esc(y.id)}" title="Bu yüklemenin satışlarını sil">${IC.trash}</span></td></tr>`).join('');
  return `<div class="modal" data-fclose="1"><div class="card"><div class="bar"><span class="b" style="font-size:17px">${arc?'Dosyalar':`<span class="dot" style="background:${SC[k]||'#cdc5cb'};margin-right:8px"></span>${sname(k)}`}</span><span style="margin-left:auto"></span>
   <span class="ib big" data-fclose="1">×</span></div>
-  ${L.length?`<div class="scroll"><table class="h3"><tr><th>Tarih</th><th class="l">Dosya</th>${arc?'<th class="l">Yer</th>':''}<th></th></tr>${rows}</table></div>`:''}</div></div>`}
+  ${L.length||YK.length?`<div class="scroll"><table class="h3"><tr><th>Tarih</th><th class="l">Dosya</th>${arc?'<th class="l">Yer</th>':''}<th></th></tr>${yrows}${rows}</table></div>`:''}</div></div>`}
 const priceOf=(k,sku)=>k==='TOPLU'?(+(st.toplu[sku]||[])[4]||0):(+st.sites[k].rows[sku]?.[0]||0);
 const skuPool=k=>{const own=k==='TOPLU'?Object.keys(st.toplu):Object.keys(st.sites[k].rows),seen=new Set(own.map(base));return own.concat(Object.keys(st.prod).concat((st.urun||[]).map(u=>u.kod)).filter(c=>c&&!seen.has(c)&&seen.add(c)))};
 const adOf=s=>st.prod[base(s)]?.ad||(st.urun||[]).find(u=>u.kod===base(s))?.ad||'';
@@ -1253,13 +1268,14 @@ document.addEventListener('change',e=>{const el=e.target;
  if(el.dataset.odel!=null){ui.offer.lines.splice(+el.dataset.odel,1);render();return}
  if(el.dataset.ocust){const c=st.musteri[el.value];if(c){ui.offer.alici={...c};render()}return}
  if(el.dataset.ff){st.firma=st.firma||{...FIRMA0};st.firma[el.dataset.ff]=el.value;save();return}},true);
-document.addEventListener('click',e=>{const t=e.target.closest('[data-fopen],[data-fdl],[data-fdel],[data-fprint],[data-fclose],[data-ofolder],[data-offer],[data-oclose],[data-oprev],[data-osave],[data-oadd],[data-otur],[data-firma],[data-ffclose],[data-osigdel],[data-onew],[data-odsave],[data-odopen],[data-odnew],[data-oddel]');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-fopen],[data-fdl],[data-fdel],[data-yukdel],[data-fprint],[data-fclose],[data-ofolder],[data-offer],[data-oclose],[data-oprev],[data-osave],[data-oadd],[data-otur],[data-firma],[data-ffclose],[data-osigdel],[data-onew],[data-odsave],[data-odopen],[data-odnew],[data-oddel]');if(!t)return;const d=t.dataset;
  if(d.fclose&&e.target!==t&&!e.target.closest('.ib'))return;
  e.stopPropagation();
  if(d.ofolder){ui.files=d.ofolder;render()}
  else if(d.fclose){ui.files=null;render()}
  else if(d.fopen)openFile(d.fopen);else if(d.fdl)openFile(d.fdl,true);
  else if(d.fprint){fget(d.fprint).then(r=>r&&r.blob.text().then(showDoc))}
+ else if(d.yukdel){const id=d.yukdel,y=yukList().find(x=>x.id===id);if(!y)return;askC(t,`${esc(y.ad)}<br>${y.not.split('·')[1].trim()} silinsin mi?`,()=>yukDel(id))}
  else if(d.fdel){const id=d.fdel;askC(t,'Silinsin mi?',()=>{for(const k in st.files)st.files[k]=st.files[k].filter(x=>x.id!==id);fdel(id)})}
  else if(d.osigdel){e.preventDefault();delete ui.offer.imzaImg;render()}
  else if(d.firma){ui.firma=1;render()}else if(d.ffclose){ui.firma=0;render()}
@@ -1568,7 +1584,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-aylock],[d
   askC(t,`<b>${ayAd(a)}</b> · maliyet: ${esc(ml)} listesi<br>${cs?cs+' · ':''}${Math.abs(p.nk-p.ok)>=0.5?`Kargo ${f0(p.ok)} → ${f0(p.nk)} · `:''}Kâr ${f0(p.old)} → ${f0(p.neu)} · Uygulansın mı?`,()=>{p.apply();setTimeout(()=>toast('Uygulandı'),30)})}},true);
 /* ---- çoklu ürün seçimi ---- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-skupick],[data-sitepick]');if(!b)return;e.stopPropagation();document.querySelector('.skup')?.remove();const isS=b.hasAttribute('data-sitepick'),FK=isS?'sites':'skus';
- const all=isS?CODES.filter(k=>st.sales.some(r=>r.site===k)||Object.values(st.ay||{}).some(o=>(o.g||[]).some(g=>g.site===k))):[...new Set([...st.sales.map(r=>base(r.sku)),...Object.values(st.ay||{}).flatMap(o=>(o.g||[]).map(g=>base(g.sku)))])].sort((a,b)=>a.localeCompare(b,'tr'));const cur=new Set(st.f[FK]||[]);
+ const all=isS?/* 25.12: tanımlı olmayan siteler de (ör. eski aylardan gelen) listede görünsün */[...new Set([...st.sales.map(r=>r.site),...Object.values(st.ay||{}).flatMap(o=>(o.g||[]).map(g=>g.site))])].filter(Boolean).sort((a,b)=>(CODES.indexOf(a)+1||999)-(CODES.indexOf(b)+1||999)||a.localeCompare(b,'tr')):[...new Set([...st.sales.map(r=>base(r.sku)),...Object.values(st.ay||{}).flatMap(o=>(o.g||[]).map(g=>base(g.sku)))])].sort((a,b)=>a.localeCompare(b,'tr'));const cur=new Set(st.f[FK]||[]);
  const r=b.getBoundingClientRect(),d=document.createElement('div');d.className='cmenu skup';d.style.left=Math.min(r.left,innerWidth-240)+'px';d.style.top=(r.bottom+6)+'px';
  d.innerHTML=`<input class="box" id="skq" placeholder="Ara" autocomplete="off"><div class="skl">${all.map(s=>`<label data-sk="${esc(s)}"><input type="checkbox" value="${esc(s)}" ${cur.has(s)?'checked':''}> ${isS?`<i class="dot" style="background:${SC[s]}"></i> `:''}<b>${esc(s)}</b> <span>${isS?esc(name(s)):esc(st.prod[s]?.ad||'')}</span></label>`).join('')}</div><div class="mrow"><button class="btn g" data-skok>Göster</button><button class="btn" data-skall>Tümü</button></div>`;
  document.body.appendChild(d);const q=d.querySelector('#skq');q.focus();
@@ -1884,7 +1900,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pal]');if(
 document.addEventListener('contextmenu',e=>{if(st.tab!=='satis')return;const tr=e.target.closest('tr[data-sale]');if(!tr)return;e.preventDefault();e.stopPropagation();closeAsk();const i=+tr.dataset.sale,r=st.sales[i];if(!r)return;
  if(r.fz||aySt(ayOf(r.tarih))==='kilit'){toast('Bu ay kilitli · önce kilidini açın');return}
  const d=document.createElement('div');d.id='askp';d.className='cmenu umenu';d.style.left=Math.min(e.clientX,innerWidth-170)+'px';d.style.top=Math.min(e.clientY,innerHeight-60)+'px';
- d.innerHTML='<button class="mi ico neg" data-slm="del" data-tip="Sil">${IC.trash}</button>';document.body.appendChild(d);
+ d.innerHTML=`<button class="mi ico neg" data-slm="del" data-tip="Sil">${IC.trash}</button>`;document.body.appendChild(d);
  d.addEventListener('click',ev=>{if(!ev.target.closest('[data-slm]'))return;ev.stopPropagation();d.remove();askC(tr.querySelector('td'),`${esc(base(r.sku))} · ${trD(r.tarih)} satışı silinsin mi?`,()=>{st.sales.splice(st.sales.indexOf(r),1)})})},true);
 
 /* 21.12: ajandanın içindeyken, açık menü/düzenleme yoksa Esc ve farenin geri tuşu Hesap'ı kapatıp geldiğin pencereye döner */
