@@ -967,7 +967,7 @@ input, textarea, select { font-family: var(--font); }
 .side .tk-top { gap: 8px; }
 
 /* ---------- Bildirim türleri: siyah yazı, arkada puslu boya darbesi ---------- */
-.status-line[data-kind="left"], .status-line[data-kind="task"], .status-line[data-kind="alarm"], .status-line[data-kind="yedek"] {
+.status-line[data-kind="left"], .status-line[data-kind="task"], .status-line[data-kind="alarm"], .status-line[data-kind="yedek"], .status-line[data-kind="genel"] {
   background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: transparent; color: var(--ink); z-index: 160; }
 .status-line[data-kind]:not([data-kind=""])::before { content: ""; position: absolute; inset: 3px -8px 1px -6px; z-index: -1; opacity: .62; filter: blur(5px);
   border-radius: 16px; background: var(--kc); }
@@ -976,6 +976,7 @@ input, textarea, select { font-family: var(--font); }
 .status-line[data-kind="task"] { --kc: #c77f80; }
 .status-line[data-kind="alarm"] { --kc: #e7c27c; }
 .status-line[data-kind="yedek"] { --kc: #e2c48f; }
+.status-line[data-kind="genel"] { --kc: #b3a0a3; } /* 25.12: sıradan bildirimler — vizon pusu, koyu */
 .status-line[data-kind="yedek"] .st-link { text-decoration: underline dotted; color: var(--ink); }
 .status-line[data-kind]:not([data-kind=""]) .st-icon { color: var(--ink); }
 .status-line[data-kind]:not([data-kind=""])::after { content: ""; position: absolute; inset: 0 -14px; z-index: -2; background: color-mix(in srgb, var(--paper, #fffcf8) 70%, transparent); filter: blur(8px); border-radius: 50%; }
@@ -2918,7 +2919,7 @@ function status(html, action = null, undo = false, kind = '', sticky = false) {
   const el = $('#statusLine'); if (!el) return;
   if (!undo) finalizeUndo();
   statusSeq++;
-  el.dataset.kind = kind; el.dataset.sticky = sticky ? '1' : '';
+  el.dataset.kind = kind || 'genel'; el.dataset.sticky = sticky ? '1' : '';
   el.innerHTML = `<span>${html}</span>`;
   for (const a of [].concat(action || [])) {
     const b = document.createElement('button');
@@ -4387,7 +4388,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '25.12.2026·2';
+const APP_VERSION = '25.12.2026·3';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
