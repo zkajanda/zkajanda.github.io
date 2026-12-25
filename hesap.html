@@ -278,7 +278,7 @@ if(!st.malAug2){st.mal=clone(D.maliyet);st.malAd=st.malAd||'Ağustos 2026';st.ma
 if(st.car?.UPS){st.car=Object.fromEntries(Object.entries(st.car).map(([k,v])=>[k==='UPS'?'Ups':k,v]));for(const k in st.sites)if(st.sites[k].car==='UPS')st.sites[k].car='Ups'}
 st.malHid=st.malHid||{};st.malOpen=st.malOpen||{};
 let ui={hist:[],redo:[],codes:null,editH:null,editP:null,modal:null};
-const HESAP_VERSION='25.12.2026·3';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
+const HESAP_VERSION='25.12.2026·4';   /* her yeni hesap.html'de değişir; ajandada ev simgesinin altında görünür */
 const DK=['siteAd','fx','ucols','uv','pv','colAd','uColW','uCols','uCats','hl','uHid','desiPlus','carNot','tHid','siteOrder','tcfg','tk','tc','carHid','ay','added','removed','scx','sites','prod','mal','car','urun','malHist','malFrom','malAd','malHid','malPinCur','toplu','fat','sales','musteri','firma','alici','hideZero','malOpen','carKdv','olcLink','malLink','uAd','fs','cw','hAd'];
 const dataJ=()=>JSON.stringify(DK.map(k=>st[k]??null));let lastData=null;
 const TKEY=LS+':taslak';
@@ -612,7 +612,7 @@ function vSatis(){
  const giris=[['site','Site'],['tarih','Tarih'],['sku','Ürün Kodu'],['ad2','Ad'],['adet','Adet'],['br','Br Fiyat'],['top','Toplam']];
  const cik=sv==='gelir'?[]:sv==='kar'?[['g','Gider']]:KAL.filter(x=>sv!=='gider'||gid.includes(x[0]));
  const son=sv==='gelir'||sv==='gider'?[]:[['kar','Kâr'],['or','Oran']];
- const SIX=st.detOpen?new Map(st.sales.map((r,i)=>[r,i])):null;const DL=st.detOpen?C.filter(x=>!x.r.grp):[];const DMAX=1500;
+ const SIX=st.detOpen?new Map(st.sales.map((r,i)=>[r,i])):null;const DL=st.detOpen?C.filter(x=>!x.r.grp):[];const DMAX=ui.detAll?1e9:1500;
  const det=DL.slice(-DMAX).reverse().map(x=>{const r=x.r,o={...x,g:x.m+x.kg+x.km+x.rk+x.v};
   const si=SIX.get(r);if(!r.id)r.id=Math.random().toString(36).slice(2,9);const ed=!r.fz&&aySt(ayOf(r.tarih))!=='kilit';
   return `<tr data-sale="${si}"><td class="l stc"><span class="dot" style="background:${SC[r.site]||'#ddd'}"></span>${esc(r.site)}</td><td>${r.tarih.split('-').reverse().join('.')}</td><td class="sku l ${!r.fz&&!hasCost(r.site,r.sku)?'uwh':''}" ${!r.fz&&!hasCost(r.site,r.sku)?'title="Maliyet kodu yok · Ürün sayfasında yazın"':''}>${esc(base(r.sku))}</td><td class="l adc" title="${esc(st.prod[base(r.sku)]?.ad||'')}">${esc(st.prod[base(r.sku)]?.ad||'')}</td><td>${ed?inp(`sale|${si}|adet`,+r.adet||1,{c:'s'}):r.adet}</td><td>${ed?inp(`sale|${si}|fiyat`,Math.round((+r.fiyat||x.top/x.ad)*100)/100,{c:'s'}):f0(r.fiyat||x.top/x.ad)}</td><td>${f0(x.brut)}</td>
@@ -1771,9 +1771,12 @@ function tableStyled(tb){const rows=[],merges=[],W=[],TH=[];
  const n=Math.max(...rows.map(r=>r.length));return{rows,merges,widths:Array.from({length:n},(_,i)=>TH[i]&&!W[i]?1.5:Math.min(45,Math.max(7,(W[i]||0)+3)))}}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-xls]');if(!b)return;e.stopPropagation();
  let tmp=null;if(st.tab==='hesap'&&st.tumu){tmp=tumuXls();document.body.appendChild(tmp)}
+ /* 25.12: Satış Listesi ekranda son 1500'ü gösterir; Excel'e hepsi gider */
+ if(st.tab==='satis'&&st.detOpen){ui.detAll=1;render()}
+ try{
  const tbs=tmp?[tmp.querySelector('table')]:[...document.querySelectorAll('#app table')].filter(t=>t.offsetParent&&t.querySelector('td'));if(!tbs.length){toast('Kaydedilecek tablo yok');return}
  const nm={hesap:'Hesap-'+(st.tumu?'Tumu':(st.site||'')),satis:'Satis',urun:'Urun',maliyet:'Maliyet',kargo:'Kargo'}[st.tab]||'Hesap';
- const fn=`${nm}-${today()}.xlsx`,bl=XW.book(tbs.map((t,i)=>({name:tbs.length>1?nm+' '+(i+1):nm,...tableStyled(t)})));if(tmp)tmp.remove();const ok=await dlSave(fn,bl);if(ok){const id='x'+Date.now();await fput({id,blob:bl});flist('HESAP').unshift({id,name:fn,type:bl.type,date:today(),kind:'xls',size:bl.size});save();render();toast('Kaydedildi, Hesap dosyalarına da eklendi')}},true);
+ const fn=`${nm}-${today()}.xlsx`,bl=XW.book(tbs.map((t,i)=>({name:tbs.length>1?nm+' '+(i+1):nm,...tableStyled(t)})));if(tmp)tmp.remove();if(ui.detAll){ui.detAll=0;render()}const ok=await dlSave(fn,bl);if(ok){const id='x'+Date.now();await fput({id,blob:bl});flist('HESAP').unshift({id,name:fn,type:bl.type,date:today(),kind:'xls',size:bl.size});save();render();toast('Kaydedildi, Hesap dosyalarına da eklendi')}}finally{if(ui.detAll){ui.detAll=0;render()}}},true);
 /* Kutu: Hesap yedeği (ajandadaki Sandık gibi) */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-kutu]');if(!b)return;e.stopPropagation();closeAsk();document.querySelector('.kutup')?.remove();const r=b.getBoundingClientRect(),d=document.createElement('div');d.className='cmenu kutup';
  d.style.left=Math.max(8,r.left-10)+'px';d.style.top=(r.bottom+8)+'px';
