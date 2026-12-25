@@ -164,7 +164,7 @@ main { flex: 1; padding: 6px 40px 120px; }
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5h5.6M5.4 2.8L7.6 5 5.4 7.2' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .bullet.from.moved::before { background: #fff; }
 .bullet.moved { box-shadow: 0 0 0 2px rgba(142, 162, 184, .3); }
-.line-icons { display: flex; align-items: center; gap: 5px; flex: none; }
+.line-icons { display: flex; align-items: center; gap: 5px; flex: none; min-width: 20px; } /* 24.12: 1 simgelik sabit yer */
 .line-icons .sym { border: 0; background: none; padding: 1px; cursor: pointer; border-radius: 6px; position: relative; }
 .line-icons .sym .ic { width: 18px; height: 18px; }
 .line-text {
@@ -804,6 +804,25 @@ input, textarea, select { font-family: var(--font); }
 
 /* Ev düğmesi: alt menü boyunda, gülden altına degrade çizgi */
 #homeBtn .home-ic { width: 34px; height: 34px; display: block; }
+/* 25.12: bildirim kutusu — alarmlar sarı, görevler kırmızı, bekleyen işler mavi */
+#bildBtn { position: relative; padding: 2px; display: flex; }
+#bildBtn .bild-ic { width: 30px; height: 30px; display: block; }
+.bild-n { position: absolute; right: -2px; top: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #c77f80; color: #fff; font: 600 10.5px var(--font); font-style: normal; display: flex; align-items: center; justify-content: center; }
+.bild-n.hidden { display: none; }
+.bild-pop { width: 360px; max-height: 70vh; overflow: auto; padding: 10px 14px 14px; isolation: isolate; }
+.bild-h { font: italic 12.5px var(--font); color: #9a8f8a; margin: 12px 4px 2px; }
+.bild-h:first-child { margin-top: 2px; }
+.bild-it { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 14px; margin: 3px 0; font: italic 13.5px var(--font); color: var(--ink); cursor: pointer; }
+.bild-it::before { content: ""; position: absolute; inset: 4px 2px 2px 0; z-index: -1; opacity: .55; filter: blur(5px); border-radius: 16px; background: var(--kc); }
+.bild-it.a { --kc: #e7c27c; } .bild-it.t { --kc: #c77f80; } .bild-it.l { --kc: #a8cad2; }
+.bild-it .bt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bild-it .bs { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.bild-ok { width: 24px; height: 24px; padding: 3px; border: 0; background: none; color: #9a8f8a; cursor: pointer; display: inline-flex; }
+.bild-ok:hover { color: var(--ink); }
+.bild-ok .ic { width: 18px; height: 18px; }
+.bild-y, .bild-h0 { font: italic 13px var(--font); padding: 3px 13px; border-radius: 12px; border: 0; cursor: pointer; }
+.bild-h0 { background: #e6c3c3; color: #7a3f43; } .bild-y { background: #b9cdb6; color: #3f5a3c; }
+.bild-bos { font: italic 13.5px var(--font); color: var(--ink-soft); text-align: center; padding: 18px 0 10px; }
 
 /* Serpiştirilmiş yıldızlar: kâğıdın üstünde, yazının altında; tıklamayı engellemez */
 .stars { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; border-radius: inherit; }
@@ -904,6 +923,13 @@ input, textarea, select { font-family: var(--font); }
 
 /* ---------- Görevler penceresi ---------- */
 .tk-row { border-bottom: 1px dashed var(--rule); padding: 7px 2px; }
+.tk-bar { display: flex; justify-content: center; align-items: center; gap: 22px; height: 26px; padding: 4px 0 12px; border-bottom: 1px dashed var(--rule); }
+.tk-v { width: 16px; height: 16px; border-radius: 50%; padding: 0; border: 0; cursor: pointer; opacity: .85; transition: width .15s, height .15s, opacity .15s; }
+.tk-v.on { width: 22px; height: 22px; opacity: 1; }
+.tk-v.dis { background: #c77f80; }
+.tk-v.pend { background: #cdc5cb; border: 1.6px dotted #8f8689; }
+.tk-v.done { background: #95a38f; }
+.tk-ay { font-style: italic; font-size: 13px; color: #9a8f8a; padding: 10px 2px 2px; }
 .tk-row:last-child { border-bottom: 0; }
 .tk-top { display: flex; align-items: center; gap: 10px; white-space: nowrap; cursor: pointer; }
 .tk-date { color: var(--ink-faint); font-size: 14px; min-width: 78px; }
@@ -2157,6 +2183,7 @@ function renderTop() {
   $('#planetBtn').title = `${MONTHS[m]} gezegeni: ${PLANETS[pk]} — görünümü değiştirmek için tıklayın`;
 }
 function renderMain() {
+  setTimeout(bildBadge, 0);
   const main = $('#main');
   const keepFocus = captureFocus();
   if (UI.view === 'daily') main.innerHTML = `<div class="page book-wrap">${dayHTML(UI.day, true)}</div>`;
@@ -3030,6 +3057,42 @@ function checkDueTasks() {
 }
 /* bildirim yazısına tıklayınca ilgili güne gider, satır parlar (keep: bildirim kapanmaz — alarm) */
 function statusGo(fn, keep = false) { const el = $('#statusLine'), sp = el && $('span', el); if (!sp) return; sp.style.cursor = 'pointer'; sp.title = 'O güne git'; sp.onclick = () => { if (!keep) el.classList.remove('show'); fn(); }; }
+/* ===== 25.12: Bildirim kutusu ===== */
+function bildList() {
+  const tk = todayKey(), A = [], T = [];
+  for (const [k, l] of allLines()) { const a = l.alarm; if (a && a.on && a.date === tk && !l.done) A.push([k, l]); }
+  A.sort((x, y) => x[1].alarm.hour - y[1].alarm.hour);
+  for (const t of S.tasks || []) if (t.done && t.done.day === tk) { const l = findLine(tk, t.done.lineId); if (l && !l.done) T.push([tk, l]); }
+  const mail = (S.tasks || []).filter(t => !t.done && !t.dismissed).length;
+  const L = leftoverLines();
+  return { A, T, mail, L, n: A.length + T.length + (mail ? 1 : 0) + L.length };
+}
+function bildBadge() { const el = $('#bildN'); if (!el) return; const n = unlocked ? bildList().n : 0; el.textContent = n > 99 ? '99+' : n; el.classList.toggle('hidden', !n); }
+function gunOnce(k) { const n = Math.round((new Date(todayKey()) - new Date(k)) / 864e5); return n === 1 ? 'dün' : n + ' gün önce'; }
+document.addEventListener('mousedown', e => { const b = e.target.closest && e.target.closest('#bildBtn'); if (b) b.dataset.wasOpen = currentPop && currentPop.classList.contains('bild-pop') ? '1' : ''; }, true);
+function openBild(anchor) {
+  const draw = p => {
+    const B = bildList(), it = (cls, k, l, sub) => `<div class="bild-it ${cls}" data-bk="${k}" data-bl="${l.id}"><span class="bt">${esc(l.text || (l.alarm && l.alarm.note) || 'İş')}</span><span class="bs">${sub}</span><button class="bild-ok" data-bok title="Bitti">${icon('check')}</button></div>`;
+    let h = '';
+    if (B.A.length) h += `<div class="bild-h">Alarmlar</div>` + B.A.map(([k, l]) => it('a', k, l, pad(l.alarm.hour) + ':00')).join('');
+    if (B.T.length || B.mail) h += `<div class="bild-h">Görevler</div>` + B.T.map(([k, l]) => it('t', k, l, 'bugün bitiyor')).join('') + (B.mail ? `<div class="bild-it t" data-bmail><span class="bt">${B.mail} görev e-postası</span><span class="bs">bekliyor</span></div>` : '');
+    if (B.L.length) h += `<div class="bild-h">Bekleyen işler</div>` + B.L.map(([k, l]) => it('l', k, l, gunOnce(k))).join('');
+    p.innerHTML = h || '<div class="bild-bos">Bekleyen bir şey yok.</div>';
+    bildBadge();
+  };
+  const p = openPop(anchor, '', 'bild-pop'); draw(p);
+  const r = anchor.getBoundingClientRect(); p.style.left = Math.max(10, Math.min(innerWidth - p.offsetWidth - 10, r.left)) + 'px'; p.style.top = (r.bottom + 8) + 'px';
+  p.addEventListener('click', e => {
+    const row = e.target.closest('.bild-it'); if (!row) return;
+    const l = row.dataset.bl ? findLine(row.dataset.bk, row.dataset.bl) : null;
+    if (e.target.closest('[data-by]')) { if (l) { markLineDone(row.dataset.bk, l); } draw(p); return; }
+    if (e.target.closest('[data-bh]')) { draw(p); return; }
+    if (e.target.closest('[data-bok]')) { p.querySelectorAll('.bild-ask').forEach(() => draw(p)); const t = row.querySelector('.bt').textContent; row.classList.add('bild-ask'); row.innerHTML = `<span class="bt">${esc(t)} · bitti mi?</span><button class="bild-h0" data-bh>Hayır</button><button class="bild-y" data-by>Evet</button>`; return; }
+    if (row.classList.contains('bild-ask')) return;
+    if (row.hasAttribute('data-bmail')) { closePop(); openWindow('gorevler'); return; }
+    if (l) { closePop(); goLine(row.dataset.bk, l); }
+  });
+}
 function goLine(k, l) { if (UI.view === 'timeline') UI.view = 'daily'; goDay(k, l.id); }
 let LEFT_RUN = null;   // sürmekte olan hatırlatma sırası (yenisi başlamasın)
 function showLeftovers(list, ring) {
@@ -3962,14 +4025,22 @@ WINDOWS.gorevler = {
   title: 'Görevler', color: '#c99a9b', sideable: true,
   render(m) {
     m.open = m.open || null; m.pick = m.pick || {};
-    const list = [...(S.tasks || [])].sort((a, b) => b.at - a.at);
+    m.view = m.view || 'pend';
+    const all = S.tasks || [];
+    const cnt = { dis: all.filter(t => t.dismissed && !t.done).length, pend: all.filter(t => !t.done && !t.dismissed).length, done: all.filter(t => t.done).length };
+    const list = (m.view === 'done' ? all.filter(t => t.done).sort((a, b) => b.done.at - a.done.at) : m.view === 'dis' ? all.filter(t => t.dismissed && !t.done).sort((a, b) => b.at - a.at) : all.filter(t => !t.done && !t.dismissed).sort((a, b) => b.at - a.at));
+    const tkBar = `<div class="tk-bar">${[['dis', 'Görev değil'], ['pend', 'Bekleyen'], ['done', 'Görev']].map(([k, n]) => `<button class="tk-v ${k} ${m.view === k ? 'on' : ''}" data-tkv="${k}" title="${n} · ${cnt[k]}" aria-label="${n}"></button>`).join('')}</div>`;
+    const addH = m.view === 'pend' ? taskAddHTML(m) : '';
+    const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    let lastAy = '';
+    const ayH = t => { if (m.view !== 'done') return ''; const d = new Date(t.done.at), a = AYLAR[d.getMonth()] + ' ' + d.getFullYear(); if (a === lastAy) return ''; lastAy = a; return `<div class="tk-ay">${a}</div>`; };
     const draft = m.adding && $('.tk-add-text', m.body) ? $('.tk-add-text', m.body).value : '';
-    if (!list.length) { m.body.innerHTML = taskAddHTML(m) + '<div class="empty">Görev yok.</div>'; const ta = $('.tk-add-text', m.body); if (ta) { ta.value = draft; ta.focus(); } return; }
-    m.body.innerHTML = taskAddHTML(m) + `<div class="tk-list">${list.map(t => {
+    if (!list.length) { m.body.innerHTML = tkBar + addH + `<div class="empty">${m.view === 'pend' ? 'Bekleyen görev yok.' : m.view === 'done' ? 'Ajandaya yazılan görev yok.' : 'Görev değil olarak ayrılan yok.'}</div>`; const ta = $('.tk-add-text', m.body); if (ta) { ta.value = draft; ta.focus(); } return; }
+    m.body.innerHTML = tkBar + addH + `<div class="tk-list">${list.map(t => {
       const p = m.pick[t.id] || (m.pick[t.id] = { cat: null, day: t.due && t.due >= UI.today ? t.due : UI.today, hour: t.hour ?? null, cal: false });
       const open = !t.done && m.open === t.id, rep = taskReply(t);
       const hours = `<option value="">—</option>` + Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${p.hour === h ? 'selected' : ''}>${pad(h)}:00</option>`).join('');
-      return `<div class="tk-row ${t.done ? 'done' : ''} ${t.dismissed && !t.done ? 'dis' : ''} ${open ? 'open' : ''}" data-tk="${t.id}">
+      return ayH(t) + `<div class="tk-row ${t.done ? 'done' : ''} ${t.dismissed && !t.done ? 'dis' : ''} ${open ? 'open' : ''}" data-tk="${t.id}">
         <div class="tk-top"><span class="tk-date">${fmtDot(toKey(new Date(t.at)))}</span><span class="tk-who">${esc(t.from || 'Csk')}</span>${t.replyTo ? `<span class="tk-reply">↩</span>` : ''}<span class="tk-ttl">${esc(t.title)}</span>
           ${t.done ? `<span class="tk-okd">${shortDay(t.done.at)}</span>` : ''}${rep ? `<button class="tk-rep" data-tkrep>${icon('replied')}</button>` : ''}${(t.att || []).length ? `<span class="tk-clip" title="${esc(t.att.map(a => a.name).join(', '))}">${icon('clip')}</span>` : ''}<span class="tk-src">${icon(t.src === 'wa' ? 'chat' : 'mail')}</span><span class="tk-dot ${t.done ? 'g' : t.dismissed ? 'r' : ''}"></span></div>
         ${rep && m.rep === t.id ? `<div class="tk-repbox">${esc(rep.text.trim()).replace(/\n/g, '<br>')}${repAttHTML(rep)}</div>` : ''}
@@ -3987,6 +4058,7 @@ WINDOWS.gorevler = {
   bind(m) {
     m.body.addEventListener('change', e => { const h = e.target.closest('.tk-hour'); if (!h) return; m.pick[m.open].hour = h.value === '' ? null : Number(h.value); });
     m.body.addEventListener('click', async e => {
+      const tv = e.target.closest('[data-tkv]'); if (tv) { m.view = tv.dataset.tkv; m.open = null; m.render(); return; }
       const ad = e.target.closest('[data-tkadd]');
       if (ad) {
         const act = ad.dataset.tkadd;
@@ -4315,7 +4387,7 @@ WINDOWS.muzik = {
   }
 };
 /* ===== Giriş, şifre, PIN ve kilit ===== */
-const APP_VERSION = '24.12.2026·4';
+const APP_VERSION = '25.12.2026·2';
 let AUTH = null;           // {user, salt, passHash, pinHash, recHash}
 let unlocked = false;
 let lastActivity = Date.now();
@@ -4497,6 +4569,7 @@ function renderAccount(edit = false) {
   }
 }
 document.addEventListener('click', e => {
+  if (e.target.closest('#bildBtn')) { const b = $('#bildBtn'); if (b.dataset.wasOpen === '1') { b.dataset.wasOpen = ''; return; } openBild(b); return; }
   if (e.target.closest('#homeBtn')) { const p = $('#accountPop'); const open = p.classList.contains('hidden'); p.classList.toggle('hidden', !open); if (open) renderAccount(false); return; }
   const sx = e.target.closest('[data-sndx]');
   if (sx) { const L = sendersList(), x = L[+sx.dataset.sndx]; if (x) { L.splice(+sx.dataset.sndx, 1); sendersSave(); status(`${esc(x.label || x.addr)} listeden çıkarıldı; ondan önce gelen görevler yerinde.`); } renderSenders($('#accountPop')); return; }
@@ -5467,6 +5540,7 @@ function shellHTML() {
     <header class="topbar">
       <div class="left">
         <button class="icon-btn" id="homeBtn" title="Hesabım"><svg class="ic home-ic" viewBox="0 0 24 24" fill="none" stroke="url(#homeGrad)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="homeGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c77f80"/><stop offset=".55" stop-color="#d79a8a"/><stop offset="1" stop-color="#e9b97a"/></linearGradient></defs><path d="M3.5 11.5L12 5l8.5 6.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10.3 19.5v-4.8h3.4v4.8"/></svg></button>
+        <button class="icon-btn" id="bildBtn" title="Bildirimler"><svg class="ic bild-ic" viewBox="0 0 24 24" fill="none" stroke="url(#homeGrad)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5"/><path d="M5 16.5h14"/><path d="M10.3 19a1.9 1.9 0 0 0 3.4 0"/><circle cx="12" cy="4.2" r=".9"/><path d="M19.2 6.8c.9.9 1.4 2 1.5 3.2M4.8 6.8c-.9.9-1.4 2-1.5 3.2"/></svg><i class="bild-n hidden" id="bildN"></i></button>
         <div class="pop account-pop hidden" id="accountPop"></div>
       </div>
       <div class="center-col">
@@ -5535,7 +5609,7 @@ async function boot() {
     const tk = todayKey();
     if (tk !== UI.today) { pinnedAlarms = []; lockedAlarms = []; const sl = $('#statusLine'); if (sl && sl.dataset.kind === 'alarm') sl.classList.remove('show'); const wasToday = UI.day === UI.today; UI.today = tk; if (wasToday) UI.day = tk; if (unlocked) { renderAll(); dailyNotices(); } }
     if (AUTH) checkAlarms();   // kilitliyken ve çıkış yapılmışken de çalar
-    checkLeftovers(); checkDueTasks();
+    checkLeftovers(); checkDueTasks(); bildBadge();
     if (unlocked) {
       const al = S.settings.autoLock;
       if (al && Date.now() - lastActivity > al * 60000) lockApp();
